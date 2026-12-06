@@ -1,21 +1,28 @@
 package com.mert.paticat.worker
 
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.mert.paticat.MainActivity
 import com.mert.paticat.R
-import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.domain.model.Cat
+import com.mert.paticat.domain.repository.CatRepository
+import com.mert.paticat.utils.NotificationChannels
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import android.app.PendingIntent
-import android.content.Intent
-import com.mert.paticat.MainActivity
 import kotlinx.coroutines.flow.first
 
+/**
+ * Periodic cat maintenance: persists hunger and mood decay, then sends at most one
+ * gentle hunger reminder every [NOTIFICATION_COOLDOWN_MS].
+ */
 @HiltWorker
 class CatStatusWorker @AssistedInject constructor(
     @Assisted appContext: Context,
@@ -25,74 +32,60 @@ class CatStatusWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        // Check global notification key
-        val notificationsEnabled = userPreferencesRepository.notificationsEnabled.first()
-        if (!notificationsEnabled) {
+        // Persist the decay accumulated since the last run, even when notifications are off
+        catRepository.decreaseHungerOverTime()
+
+        if (!userPreferencesRepository.notificationsEnabled.first()) {
+            return Result.success()
+        }
+        if (!NotificationManagerCompat.from(applicationContext).areNotificationsEnabled()) {
             return Result.success()
         }
 
-        val storedCat = catRepository.getStoredCatOnce()
         val cat = catRepository.getCatOnce()
-        
-        val prefs = applicationContext.getSharedPreferences("paticat_game_state", Context.MODE_PRIVATE)
-        val currentTime = System.currentTimeMillis()
-        val twelveHoursInMillis = 12 * 60 * 60 * 1000L
-        
-        // 1. Check Hunger
-        if (cat.hunger < 30) {
-            val lastHungerNotif = prefs.getLong("last_hunger_notif_time", 0L)
-            if (currentTime - lastHungerNotif >= twelveHoursInMillis) {
-                sendNotification(
-                    id = 1001,
-                    title = applicationContext.getString(R.string.notif_cat_hungry_title),
-                    text = applicationContext.getString(R.string.notif_cat_hungry_text)
-                )
-                prefs.edit().putLong("last_hunger_notif_time", currentTime).apply()
-            }
-        }
-        
-        // 2. Check Sleep Wake Up — only notify if cat was sleeping and just woke up
-        //    isSleeping comes from DB which may not yet reflect the decay logic,
-        //    so we check sleepEndTime > 0 AND currentTime > endTime.
-        //    After decay runs in-app, sleepEndTime is reset to 0, preventing repeat notifications.
-        val endTime = storedCat.sleepEndTime
-        
-        if (storedCat.isSleeping && endTime > 0 && currentTime > endTime) {
-             val lastWakeNotif = prefs.getLong("last_wake_notif_time", 0L)
-             if (currentTime - lastWakeNotif >= twelveHoursInMillis) {
-                 sendNotification(
-                     id = 1002,
-                     title = applicationContext.getString(R.string.notif_cat_woke_up_title),
-                     text = applicationContext.getString(R.string.notif_cat_woke_up_text)
-                 )
-                 prefs.edit()
-                     .putLong("last_wake_notif_time", currentTime)
-                     .apply()
-             }
+        if (cat.hunger < Cat.HUNGRY_THRESHOLD) {
+            notifyHungerIfDue()
         }
 
         return Result.success()
     }
 
-    private fun sendNotification(id: Int, title: String, text: String) {
+    private fun notifyHungerIfDue() {
+        val prefs = applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val lastNotified = prefs.getLong(KEY_LAST_HUNGER_NOTIF, 0L)
+        if (now - lastNotified < NOTIFICATION_COOLDOWN_MS) return
+
+        sendHungerNotification()
+        prefs.edit().putLong(KEY_LAST_HUNGER_NOTIF, now).apply()
+    }
+
+    private fun sendHungerNotification() {
         val intent = Intent(applicationContext, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
-            applicationContext, 
-            id, 
-            intent, 
+            applicationContext,
+            NOTIFICATION_ID,
+            intent,
             PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(applicationContext, "cat_status_channel")
+        val notification = NotificationCompat.Builder(applicationContext, NotificationChannels.CAT_STATUS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_paw_small)
-            .setContentTitle(title)
-            .setContentText(text)
+            .setContentTitle(applicationContext.getString(R.string.notif_cat_hungry_title))
+            .setContentText(applicationContext.getString(R.string.notif_cat_hungry_text))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .build()
-            
+
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(id, notification)
+        manager.notify(NOTIFICATION_ID, notification)
+    }
+
+    companion object {
+        private const val PREFS_NAME = "cat_status_prefs"
+        private const val KEY_LAST_HUNGER_NOTIF = "last_hunger_notif_time"
+        private const val NOTIFICATION_ID = 1001
+        private const val NOTIFICATION_COOLDOWN_MS = 6L * 60 * 60 * 1000
     }
 }

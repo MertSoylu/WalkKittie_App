@@ -15,6 +15,7 @@ compile_log.txt
 *.aar
 *.jks
 *.keystore
+/.walkkittie-signing/
 local.properties
 .claude
 .kotlin

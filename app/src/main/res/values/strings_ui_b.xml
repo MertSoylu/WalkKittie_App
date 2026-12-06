@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cosmetics -->
+    <string name="cos_hat_explorer">Kâşif şapkası</string>
+    <string name="cos_hat_beanie">Yün bere</string>
+    <string name="cos_hat_straw">Hasır şapka</string>
+    <string name="cos_hat_leaf_crown">Yaprak taç</string>
+    <string name="cos_collar_red_scarf">Kırmızı fular</string>
+    <string name="cos_collar_bell">Çıngıraklı tasma</string>
+    <string name="cos_collar_bowtie">Papyon</string>
+    <string name="cos_collar_bandana">Kamp bandanası</string>
+    <string name="cos_scene_cushion">Güneşli minder</string>
+    <string name="cos_scene_forest_camp">Orman kampı</string>
+    <string name="cos_scene_rainy_window">Yağmurlu pencere</string>
+    <string name="cos_scene_pier_sunset">İskelede gün batımı</string>
+    <string name="cos_scene_night_terrace">Gece terası</string>
+
+    <!-- Fish -->
+    <string name="fish_minnow">Gümüş balığı</string>
+    <string name="fish_perch">Tatlısu levreği</string>
+    <string name="fish_carp">Sazan</string>
+    <string name="fish_trout">Alabalık</string>
+    <string name="fish_bream">Çapak</string>
+    <string name="fish_pike">Turna</string>
+    <string name="fish_catfish">Yayın</string>
+    <string name="fish_salmon">Somon</string>
+    <string name="fish_koi">Koi</string>
+    <string name="fish_eel">Yılan balığı</string>
+    <string name="fish_golden_carp">Altın sazan</string>
+    <string name="fish_moon_fish">Ay balığı</string>
+
+    <!-- Walk -->
+    <string name="walk_cta">Yürüyüşe çık</string>
+    <string name="walk_cta_body">Tempolu yürü, 2 kata kadar altın kazan.</string>
+    <string name="walk_active_bar">Yürüyüş sürüyor · %1$s</string>
+    <string name="walk_pick_title">Ne kadar yürüyelim?</string>
+    <string name="walk_pick_free">Serbest</string>
+    <string name="walk_min">%1$d dk</string>
+    <string name="walk_start">Başla</string>
+    <string name="walk_pause">Duraklat</string>
+    <string name="walk_resume">Devam</string>
+    <string name="walk_finish">Bitir</string>
+    <string name="walk_cadence">adım/dk</string>
+    <string name="walk_steps">adım</string>
+    <string name="walk_left">%1$s kaldı</string>
+    <string name="walk_tier_easy">Rahat tempo</string>
+    <string name="walk_tier_brisk">Tempolu!</string>
+    <string name="walk_tier_fast">Süper pati!</string>
+    <string name="walk_tier_capped">Telefonu sallama ;)</string>
+    <string name="walk_paused">Duraklatıldı</string>
+    <string name="walk_summary_title">Harika yürüyüş!</string>
+    <string name="walk_summary_short">Kısa ama tatlı bir tur</string>
+    <string name="walk_summary_brisk">Tempolu süre</string>
+    <string name="walk_summary_avg">Ort. tempo</string>
+    <string name="walk_duration">Süre</string>
+    <string name="walk_summary_tokens">+%1$d pati jetonu</string>
+    <string name="walk_summary_hint">500 adımı geçen yürüyüşler pati jetonu kazandırır.</string>
+    <string name="walk_done">Süper</string>
+    <string name="walk_sessions_title">Son yürüyüşler</string>
+    <string name="walk_need_sensor">Bu cihazda adım sensörü yok.</string>
+
+    <!-- Cat extras -->
+    <string name="cat_wardrobe">Gardırop</string>
+    <string name="cat_play">Vakit geçir</string>
+    <string name="shop_tab_food">Mama</string>
+    <string name="shop_tab_collection">Koleksiyon</string>
+    <string name="wardrobe_hats">Şapkalar</string>
+    <string name="wardrobe_collars">Yakalar</string>
+    <string name="wardrobe_scenes">Mekânlar</string>
+    <string name="wardrobe_equipped">Giyiliyor</string>
+    <string name="wardrobe_wear">Giy</string>
+    <string name="wardrobe_locked_hint">Koleksiyondan satın al</string>
+    <string name="react_cosmetic_bought">Yeni eşya koleksiyonunda!</string>
+    <string name="react_equipped">Çok yakıştı!</string>
+    <string name="tokens_label">Pati jetonu</string>
+
+    <!-- Activities -->
+    <string name="act_title">Vakit geçir</string>
+    <string name="act_subtitle">Yürüyüşlerden kazandığın jetonlarla oyna.</string>
+    <string name="act_fishing">Göl kıyısı</string>
+    <string name="act_fishing_body">Bir jetonla olta at, nadir balıkları yakala.</string>
+    <string name="act_trail">Patika bulmacası</string>
+    <string name="act_trail_body">Taşları döndür, kediyi yuvasına ulaştır.</string>
+    <string name="act_firefly">Ateşböceği gecesi</string>
+    <string name="act_firefly_body">45 saniyede ışıkları topla, kozalaklardan kaç.</string>
+    <string name="act_purr">Mırlama molası</string>
+    <string name="act_purr_body">Kedinle birlikte nefes al, dinlen.</string>
+    <string name="act_cost_token">1 jeton</string>
+    <string name="act_free">Ücretsiz</string>
+    <string name="act_daily">Günlük</string>
+    <string name="act_no_tokens">Jetonun yok. Biraz yürüyelim mi?</string>
+
+    <string name="fish_cast">Olta at</string>
+    <string name="fish_wait">Sabırla bekle…</string>
+    <string name="fish_bite">Vurdu! Basılı tut!</string>
+    <string name="fish_hold_hint">Basılı tutunca yükselir, bırakınca düşer. Balığı yeşil alanda tut.</string>
+    <string name="fish_lost">Kaçtı! Bir dahakine…</string>
+    <string name="fish_caught">%1$s yakaladın!</string>
+    <string name="fish_keep">Deftere ekle</string>
+    <string name="fish_sell">Sat · %1$d</string>
+    <string name="fish_feed">Kedine ver</string>
+    <string name="fish_log">Göl defteri · %1$d/12</string>
+    <string name="fish_rarity_1">Yaygın</string>
+    <string name="fish_rarity_2">Nadir</string>
+    <string name="fish_rarity_3">Efsanevi</string>
+
+    <string name="trail_moves">%1$d hamle</string>
+    <string name="trail_solved">Yuvaya ulaştık!</string>
+    <string name="trail_reward_today">Bugünün ödülü: +15 altın</string>
+    <string name="trail_already">Bugünün bulmacasını çözdün. Yarın yenisi var!</string>
+    <string name="trail_hint">Bir taşa dokunarak döndür.</string>
+
+    <string name="firefly_score">Skor %1$d</string>
+    <string name="firefly_best">Rekor %1$d</string>
+    <string name="firefly_start">Başla</string>
+    <string name="firefly_again">Tekrar</string>
+    <string name="firefly_over">Gece bitti!</string>
+    <string name="firefly_reward">+%1$d altın</string>
+
+    <string name="purr_pick">Ne kadar dinlenelim?</string>
+    <string name="purr_inhale">Nefes al</string>
+    <string name="purr_exhale">Nefes ver</string>
+    <string name="purr_done">Dinlendik. Kedin çok mutlu!</string>
+    <string name="purr_stop">Bitir</string>
+    <string name="wardrobe_coats">Kürk</string>
+    <string name="coat_orange">Turuncu tekir</string>
+    <string name="coat_tuxedo">Smokin</string>
+    <string name="coat_silver">Gümüş tekir</string>
+    <string name="coat_calico">Calico</string>
+    <string name="coat_siamese">Siyam</string>
+</resources>

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cos_hat_explorer">Explorer hat</string>
+    <string name="cos_hat_beanie">Wool beanie</string>
+    <string name="cos_hat_straw">Straw hat</string>
+    <string name="cos_hat_leaf_crown">Leaf crown</string>
+    <string name="cos_collar_red_scarf">Red scarf</string>
+    <string name="cos_collar_bell">Bell collar</string>
+    <string name="cos_collar_bowtie">Bow tie</string>
+    <string name="cos_collar_bandana">Camp bandana</string>
+    <string name="cos_scene_cushion">Sunny cushion</string>
+    <string name="cos_scene_forest_camp">Forest camp</string>
+    <string name="cos_scene_rainy_window">Rainy window</string>
+    <string name="cos_scene_pier_sunset">Pier sunset</string>
+    <string name="cos_scene_night_terrace">Night terrace</string>
+
+    <string name="fish_minnow">Minnow</string>
+    <string name="fish_perch">Perch</string>
+    <string name="fish_carp">Carp</string>
+    <string name="fish_trout">Trout</string>
+    <string name="fish_bream">Bream</string>
+    <string name="fish_pike">Pike</string>
+    <string name="fish_catfish">Catfish</string>
+    <string name="fish_salmon">Salmon</string>
+    <string name="fish_koi">Koi</string>
+    <string name="fish_eel">Eel</string>
+    <string name="fish_golden_carp">Golden carp</string>
+    <string name="fish_moon_fish">Moon fish</string>
+
+    <string name="walk_cta">Go for a walk</string>
+    <string name="walk_cta_body">Walk briskly and earn up to 2× gold.</string>
+    <string name="walk_active_bar">Walk in progress · %1$s</string>
+    <string name="walk_pick_title">How long shall we walk?</string>
+    <string name="walk_pick_free">Free</string>
+    <string name="walk_min">%1$d min</string>
+    <string name="walk_start">Start</string>
+    <string name="walk_pause">Pause</string>
+    <string name="walk_resume">Resume</string>
+    <string name="walk_finish">Finish</string>
+    <string name="walk_cadence">steps/min</string>
+    <string name="walk_steps">steps</string>
+    <string name="walk_left">%1$s left</string>
+    <string name="walk_tier_easy">Easy pace</string>
+    <string name="walk_tier_brisk">Brisk!</string>
+    <string name="walk_tier_fast">Super paws!</string>
+    <string name="walk_tier_capped">No phone shaking ;)</string>
+    <string name="walk_paused">Paused</string>
+    <string name="walk_summary_title">Great walk!</string>
+    <string name="walk_summary_short">A short but sweet stroll</string>
+    <string name="walk_summary_brisk">Brisk time</string>
+    <string name="walk_summary_avg">Avg. pace</string>
+    <string name="walk_duration">Duration</string>
+    <string name="walk_summary_tokens">+%1$d paw tokens</string>
+    <string name="walk_summary_hint">Walks over 500 steps earn paw tokens.</string>
+    <string name="walk_done">Nice</string>
+    <string name="walk_sessions_title">Recent walks</string>
+    <string name="walk_need_sensor">This device has no step sensor.</string>
+
+    <string name="cat_wardrobe">Wardrobe</string>
+    <string name="cat_play">Play time</string>
+    <string name="shop_tab_food">Food</string>
+    <string name="shop_tab_collection">Collection</string>
+    <string name="wardrobe_hats">Hats</string>
+    <string name="wardrobe_collars">Collars</string>
+    <string name="wardrobe_scenes">Places</string>
+    <string name="wardrobe_equipped">Wearing</string>
+    <string name="wardrobe_wear">Wear</string>
+    <string name="wardrobe_locked_hint">Buy it in the collection</string>
+    <string name="react_cosmetic_bought">New item in your collection!</string>
+    <string name="react_equipped">Looks great!</string>
+    <string name="tokens_label">Paw tokens</string>
+
+    <string name="act_title">Play time</string>
+    <string name="act_subtitle">Play with the tokens you earn on walks.</string>
+    <string name="act_fishing">Lakeside</string>
+    <string name="act_fishing_body">Spend a token to cast, catch rare fish.</string>
+    <string name="act_trail">Trail puzzle</string>
+    <string name="act_trail_body">Rotate the stones and lead the cat home.</string>
+    <string name="act_firefly">Firefly night</string>
+    <string name="act_firefly_body">Catch lights for 45 seconds, dodge the pinecones.</string>
+    <string name="act_purr">Purr break</string>
+    <string name="act_purr_body">Breathe and rest together with your cat.</string>
+    <string name="act_cost_token">1 token</string>
+    <string name="act_free">Free</string>
+    <string name="act_daily">Daily</string>
+    <string name="act_no_tokens">No tokens. Fancy a walk?</string>
+
+    <string name="fish_cast">Cast</string>
+    <string name="fish_wait">Patience…</string>
+    <string name="fish_bite">A bite! Hold!</string>
+    <string name="fish_hold_hint">Hold to rise, release to sink. Keep the fish in the green zone.</string>
+    <string name="fish_lost">It got away! Next time…</string>
+    <string name="fish_caught">You caught a %1$s!</string>
+    <string name="fish_keep">Add to log</string>
+    <string name="fish_sell">Sell · %1$d</string>
+    <string name="fish_feed">Give to cat</string>
+    <string name="fish_log">Lake log · %1$d/12</string>
+    <string name="fish_rarity_1">Common</string>
+    <string name="fish_rarity_2">Rare</string>
+    <string name="fish_rarity_3">Legendary</string>
+
+    <string name="trail_moves">%1$d moves</string>
+    <string name="trail_solved">We made it home!</string>
+    <string name="trail_reward_today">Today\'s reward: +15 gold</string>
+    <string name="trail_already">You solved today\'s puzzle. New one tomorrow!</string>
+    <string name="trail_hint">Tap a stone to rotate it.</string>
+
+    <string name="firefly_score">Score %1$d</string>
+    <string name="firefly_best">Best %1$d</string>
+    <string name="firefly_start">Start</string>
+    <string name="firefly_again">Again</string>
+    <string name="firefly_over">Night is over!</string>
+    <string name="firefly_reward">+%1$d gold</string>
+
+    <string name="purr_pick">How long shall we rest?</string>
+    <string name="purr_inhale">Breathe in</string>
+    <string name="purr_exhale">Breathe out</string>
+    <string name="purr_done">Rested. Your cat is so happy!</string>
+    <string name="purr_stop">Finish</string>
+    <string name="wardrobe_coats">Coat</string>
+    <string name="coat_orange">Orange tabby</string>
+    <string name="coat_tuxedo">Tuxedo</string>
+    <string name="coat_silver">Silver tabby</string>
+    <string name="coat_calico">Calico</string>
+    <string name="coat_siamese">Siamese</string>
+</resources>

@@ -1,47 +1,56 @@
-import java.io.FileInputStream
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
 }
 
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.isFile) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
 android {
     namespace = "com.mert.paticat"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+    buildToolsVersion = libs.versions.androidBuildTools.get()
 
     defaultConfig {
         applicationId = "com.mert.paticat"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 14
         versionName = "1.1.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Load AdMob App ID from local.properties
-        val localProperties = Properties()
-        val localPropertiesFile = rootProject.file("local.properties")
-        if (localPropertiesFile.exists()) {
-            localProperties.load(FileInputStream(localPropertiesFile))
-        }
-
         val admobAppId = localProperties.getProperty("ADMOB_APP_ID") ?: ""
         val nativeAdId = localProperties.getProperty("NATIVE_AD_ID") ?: ""
         val foodAdId = localProperties.getProperty("FOOD_AD_ID") ?: ""
-        val sleepAdId = localProperties.getProperty("SLEEP_AD_ID") ?: ""
 
         manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
 
         buildConfigField("String", "NATIVE_AD_ID", "\"$nativeAdId\"")
         buildConfigField("String", "FOOD_AD_ID", "\"$foodAdId\"")
-        buildConfigField("String", "SLEEP_AD_ID", "\"$sleepAdId\"")
     }
 
     buildTypes {
+        debug {
+            localProperties.getProperty("DEBUG_ADMOB_APP_ID")?.let {
+                manifestPlaceholders["ADMOB_APP_ID"] = it
+            }
+            localProperties.getProperty("DEBUG_FOOD_AD_ID")?.let {
+                buildConfigField("String", "FOOD_AD_ID", "\"$it\"")
+            }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -60,12 +69,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-}
-
-tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -98,10 +101,7 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.androidx.hilt.navigation.compose)
-
-    // Lottie
-    implementation(libs.lottie.compose)
+    implementation(libs.androidx.hilt.viewmodel.compose)
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
@@ -128,7 +128,6 @@ dependencies {
     // In-App Update
     implementation(libs.play.app.update)
     implementation(libs.play.app.update.ktx)
-    implementation(libs.androidx.compose.ui.text.google.fonts)
 
     // Glance App Widget
     implementation(libs.androidx.glance.appwidget)

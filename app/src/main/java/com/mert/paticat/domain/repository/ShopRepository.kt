@@ -4,15 +4,18 @@ import com.mert.paticat.domain.model.ShopItem
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Repository interface for shop and inventory operations.
+ * Food shop and pantry (inventory).
  */
 interface ShopRepository {
-    /** Returns a flow of inventory: map of ShopItem to quantity owned */
+    /** Pantry contents: food item to quantity owned (quantity > 0 only). */
     fun getInventory(): Flow<Map<ShopItem, Int>>
 
-    /** Buy a food item with gold. Returns true if purchase succeeded. */
+    /** Buys one unit with gold. Returns false if gold is short or the pantry slot is full. */
     suspend fun buyFood(item: ShopItem): Boolean
 
-    /** Feed the cat with an item from inventory. Returns true if feeding succeeded. */
+    /**
+     * Uses one unit from the pantry: hunger += hungerRestore, mood += moodBoost (both clamped to 100).
+     * Returns false if the item is not owned or the cat is already full.
+     */
     suspend fun feedCatWithItem(item: ShopItem): Boolean
 }

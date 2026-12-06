@@ -1,25 +1,54 @@
 package com.mert.paticat.domain.repository
 
 import com.mert.paticat.domain.model.Cat
+import com.mert.paticat.domain.model.CosmeticCategory
 import com.mert.paticat.domain.model.EconomySource
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Repository interface for Cat operations.
+ * Cat state, gold balance and care actions.
  */
 interface CatRepository {
     fun getCat(): Flow<Cat>
+
+    /** Current cat with pending decay applied (not persisted). */
     suspend fun getCatOnce(): Cat
-    suspend fun getStoredCatOnce(): Cat
+
+    /** Creates the single cat row if it does not exist yet. */
     suspend fun initializeCat()
+
     suspend fun updateCat(cat: Cat)
-    suspend fun updateSleepState(isSleeping: Boolean, sleepEndTime: Long, energy: Int, lastUpdated: Long)
-    suspend fun addXp(amount: Int)
-    suspend fun addCoins(amount: Int, source: EconomySource = EconomySource.UNKNOWN, note: String? = null)
-    suspend fun updateHappiness(delta: Int)
-    suspend fun updateEnergy(delta: Int)
+
+    /** Adds (or subtracts, for negative amounts) gold, clamped to 0..MAX_GOLD, and logs the change. */
+    suspend fun addCoins(amount: Int, source: EconomySource, note: String? = null)
+
+    /** Adds [delta] to mood (clamped 0..100). */
+    suspend fun updateMood(delta: Int)
+
+    /** Adds to hunger and mood in one atomic write (both clamped 0..100). Used when feeding. */
+    suspend fun addHungerAndMood(hungerDelta: Int, moodDelta: Int)
+
+    /** Persists hunger and mood decay for the whole hours elapsed since the last update. */
     suspend fun decreaseHungerOverTime()
+
+    /** Applies pending decay and records the user's latest interaction. */
     suspend fun markUserInteraction()
-    /** Pets the cat (+2 happiness). Returns true if allowed, false if 5-hour limit (5 pets / 10 happiness per 5h) reached. */
+
+    /**
+     * Pets the cat (+3 mood). Returns false without changing anything when the limit of
+     * 6 pets per rolling 3 hours is reached.
+     */
     suspend fun petCat(): Boolean
+
+    /** Adds (or removes, for negative amounts) play tokens, floored at 0. */
+    suspend fun addPlayTokens(delta: Int)
+
+    /** Spends one play token atomically. Returns false if none is left. */
+    suspend fun spendPlayToken(): Boolean
+
+    /**
+     * Puts [cosmeticId] into the [category] slot, or clears the hat/collar slot when [cosmeticId] is null.
+     * A null scene is ignored because a scene is always set.
+     */
+    suspend fun setEquipped(category: CosmeticCategory, cosmeticId: String?)
 }

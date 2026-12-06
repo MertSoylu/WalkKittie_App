@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="ui_back">Back</string>
+    <string name="ui_cancel">Cancel</string>
+    <string name="ui_save">Save</string>
+    <string name="ui_continue">Continue</string>
+    <string name="ui_turn_on">Turn on</string>
+    <string name="ui_watch">Watch</string>
+    <string name="ui_ad_label">AD</string>
+    <string name="ui_percent">%1$d%%</string>
+    <string name="ui_unit_km">km</string>
+    <string name="ui_unit_kcal">kcal</string>
+    <string name="ui_unit_min">min</string>
+    <string name="ui_kg_value">%1$d kg</string>
+    <string name="ui_steps_value">%1$s steps</string>
+    <string name="ui_default_cat_name">Mochi</string>
+    <string name="ui_hunger">Fullness</string>
+    <string name="ui_mood">Mood</string>
+
+    <!-- Tabs -->
+    <string name="ui_tab_today">Today</string>
+    <string name="ui_tab_cat">Cat</string>
+    <string name="ui_tab_history">History</string>
+
+    <!-- Today -->
+    <string name="ui_greet_morning">Good morning</string>
+    <string name="ui_greet_day">Good afternoon</string>
+    <string name="ui_greet_evening">Good evening</string>
+    <string name="ui_greet_night">Good night</string>
+    <string name="ui_greet_named">%1$s, %2$s</string>
+    <string name="ui_today_steps_label">Steps today</string>
+    <string name="ui_today_goal_of">goal %1$s</string>
+    <string name="ui_today_goal_done_tag">Goal reached!</string>
+    <string name="ui_today_this_week">This week</string>
+    <string name="ui_tracking_off_title">Step counting is off</string>
+    <string name="ui_tracking_off_body">Turn it on so every step turns into gold for your cat.</string>
+    <string name="ui_no_sensor_title">No step sensor</string>
+    <string name="ui_no_sensor_body">This device doesn\'t have a step sensor.</string>
+
+    <!-- Cat speech (Today) -->
+    <string name="ui_msg_loading">One sec, gathering my paws…</string>
+    <string name="ui_msg_no_sensor">Your phone can\'t count steps, but I still love you.</string>
+    <string name="ui_msg_hungry">My tummy is rumbling… Could you check the pantry?</string>
+    <string name="ui_msg_goal_done">We crushed the goal! My paws are in the air.</string>
+    <string name="ui_msg_sad">I\'m a little gloomy. %1$s more steps would cheer me up.</string>
+    <string name="ui_msg_start">A brand new day! Shall we take the first step together?</string>
+    <string name="ui_msg_almost">So close! Just %1$s steps. My tail is already wagging.</string>
+    <string name="ui_msg_halfway">Past halfway! %1$s more steps, then a nap.</string>
+    <string name="ui_msg_keep_going">Nice start. %1$s steps to go, let\'s move!</string>
+
+    <plurals name="ui_streak_days">
+        <item quantity="one">%1$d-day streak</item>
+        <item quantity="other">%1$d-day streak</item>
+    </plurals>
+
+    <!-- Cat -->
+    <string name="ui_cat_kicker">Your buddy</string>
+    <string name="ui_cat_pet_hint">Tap to pet</string>
+    <string name="ui_mood_excited">Thrilled</string>
+    <string name="ui_mood_happy">Content</string>
+    <string name="ui_mood_hungry">Hungry</string>
+    <string name="ui_mood_sad">A bit sulky</string>
+    <string name="ui_pantry_title">Pantry</string>
+    <string name="ui_pantry_hint">Tap a treat to toss it to your cat.</string>
+    <string name="ui_pantry_empty">Pantry is empty. Grab food at the shop.</string>
+    <string name="ui_shop_open">Food shop</string>
+    <string name="ui_react_purr">Purrr… purrr…</string>
+    <string name="ui_react_yum">Yum! That was delicious.</string>
+    <string name="ui_react_pet_limit">Let me nap a bit, pet me later.</string>
+    <string name="ui_react_full">I\'m stuffed, maybe later!</string>
+    <string name="ui_react_bought">Added to the pantry!</string>
+    <string name="ui_react_no_gold">Not enough gold. Fancy a walk?</string>
+    <string name="ui_react_pantry_full">You have plenty of this in the pantry.</string>
+    <string name="ui_react_ad_reward">Gold added to your balance!</string>
+    <string name="ui_react_ad_failed">Couldn\'t load an ad right now.</string>
+
+    <!-- Shop -->
+    <string name="ui_shop_title">Food shop</string>
+    <string name="ui_shop_subtitle">Spend the gold you earned by walking.</string>
+    <string name="ui_shop_owned">In pantry: %1$d</string>
+    <string name="ui_shop_full">Full</string>
+    <string name="ui_ad_gold_title">Earn +%1$d gold</string>
+    <plurals name="ui_ad_left">
+        <item quantity="one">%1$d left today</item>
+        <item quantity="other">%1$d left today</item>
+    </plurals>
+
+    <!-- History -->
+    <string name="ui_history_kicker">Your step journal</string>
+    <string name="ui_range_week">Week</string>
+    <string name="ui_range_month">Month</string>
+    <string name="ui_history_total">TOTAL STEPS</string>
+    <string name="ui_history_avg">%1$s steps a day on average</string>
+    <string name="ui_stat_distance">Distance</string>
+    <string name="ui_stat_calories">Calories</string>
+    <string name="ui_stat_goal_days">Goal days</string>
+    <string name="ui_stat_best_day">Best day</string>
+    <string name="ui_streak_title">CURRENT STREAK</string>
+    <string name="ui_streak_best">Best %1$d</string>
+
+    <!-- Settings -->
+    <string name="ui_settings_title">Settings</string>
+    <string name="ui_settings_profile">Profile</string>
+    <string name="ui_settings_your_name">Your name</string>
+    <string name="ui_settings_cat_name">Cat\'s name</string>
+    <string name="ui_settings_weight">Your weight</string>
+    <string name="ui_settings_goal">Goal</string>
+    <string name="ui_settings_daily_goal">Daily step goal</string>
+    <string name="ui_settings_look">Appearance</string>
+    <string name="ui_settings_dark">Dark mode</string>
+    <string name="ui_settings_language">Language</string>
+    <string name="ui_settings_tracking">Tracking &amp; notifications</string>
+    <string name="ui_settings_step_tracking">Step counting</string>
+    <string name="ui_settings_notifications">Notifications</string>
+    <string name="ui_settings_reset">Reset all data</string>
+    <string name="ui_settings_version">WalkKittie · version %1$s</string>
+    <string name="ui_reset_title">Reset everything?</string>
+    <string name="ui_reset_body">Your steps, gold, pantry and cat will be erased. This can\'t be undone.</string>
+    <string name="ui_reset_confirm">Reset</string>
+
+    <!-- Goal picker -->
+    <string name="ui_goal_tier_gentle">Gentle start</string>
+    <string name="ui_goal_tier_steady">Steady walker</string>
+    <string name="ui_goal_tier_active">Busy paws</string>
+    <string name="ui_goal_tier_athlete">Athlete cat</string>
+
+    <!-- Onboarding -->
+    <string name="ui_onb_cat_hello">Hi! I\'m ready to walk with you.</string>
+    <string name="ui_onb_tagline">You walk, your cat thrives.\nEvery step means food and love.</string>
+    <string name="ui_onb_start">Let\'s go</string>
+    <string name="ui_onb_finish">Allow and start</string>
+    <string name="ui_onb_name_title">What should we call you?</string>
+    <string name="ui_onb_name_body">Your cat will greet you by name.</string>
+    <string name="ui_onb_name_hint">Your name</string>
+    <string name="ui_onb_cat_title">Name your cat</string>
+    <string name="ui_onb_cat_body">They\'ll be waiting for you every day.</string>
+    <string name="ui_onb_goal_title">Your daily goal</string>
+    <string name="ui_onb_goal_body">Start with something reachable, change it anytime.</string>
+    <string name="ui_onb_goal_hint">8,000 steps is a great start for most people.</string>
+    <string name="ui_onb_perm_title">One last step</string>
+    <string name="ui_onb_perm_body">We need a couple of permissions to count your steps.</string>
+    <string name="ui_onb_perm_steps">Physical activity</string>
+    <string name="ui_onb_perm_steps_body">To count your steps and turn them into gold.</string>
+    <string name="ui_onb_perm_notif">Notifications</string>
+    <string name="ui_onb_perm_notif_body">Your cat gently lets you know when it\'s hungry.</string>
+    <string name="ui_onb_perm_privacy">Your data stays on device</string>
+    <string name="ui_onb_perm_privacy_body">No location, your steps never leave your phone.</string>
+    <string name="ui_onb_save_failed">Something went wrong, mind trying again?</string>
+</resources>

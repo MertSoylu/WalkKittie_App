@@ -28,9 +28,7 @@ class UserProfileRepositoryImplTest {
             UserProfile(
                 name = "Mert",
                 gender = "MALE",
-                dailyStepGoal = 6000,
-                dailyWaterGoalMl = 2000,
-                dailyCalorieGoal = 2000
+                dailyStepGoal = 6000
             )
         )
 

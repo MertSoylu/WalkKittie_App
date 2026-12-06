@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="ui_back">Geri</string>
+    <string name="ui_cancel">Vazgeç</string>
+    <string name="ui_save">Kaydet</string>
+    <string name="ui_continue">Devam</string>
+    <string name="ui_turn_on">Aç</string>
+    <string name="ui_watch">İzle</string>
+    <string name="ui_ad_label">REKLAM</string>
+    <string name="ui_percent">%%%1$d</string>
+    <string name="ui_unit_km">km</string>
+    <string name="ui_unit_kcal">kcal</string>
+    <string name="ui_unit_min">dk</string>
+    <string name="ui_kg_value">%1$d kg</string>
+    <string name="ui_steps_value">%1$s adım</string>
+    <string name="ui_default_cat_name">Mochi</string>
+    <string name="ui_hunger">Tokluk</string>
+    <string name="ui_mood">Keyif</string>
+
+    <!-- Tabs -->
+    <string name="ui_tab_today">Bugün</string>
+    <string name="ui_tab_cat">Kedi</string>
+    <string name="ui_tab_history">Geçmiş</string>
+
+    <!-- Today -->
+    <string name="ui_greet_morning">Günaydın</string>
+    <string name="ui_greet_day">İyi günler</string>
+    <string name="ui_greet_evening">İyi akşamlar</string>
+    <string name="ui_greet_night">İyi geceler</string>
+    <string name="ui_greet_named">%1$s, %2$s</string>
+    <string name="ui_today_steps_label">Bugünkü adımlar</string>
+    <string name="ui_today_goal_of">hedef %1$s</string>
+    <string name="ui_today_goal_done_tag">Hedef tamam!</string>
+    <string name="ui_today_this_week">Bu hafta</string>
+    <string name="ui_tracking_off_title">Adım sayımı kapalı</string>
+    <string name="ui_tracking_off_body">Aç ki her adımın kedine altın olarak dönsün.</string>
+    <string name="ui_no_sensor_title">Adım sensörü yok</string>
+    <string name="ui_no_sensor_body">Bu cihazda adım sensörü bulunamadı.</string>
+
+    <!-- Cat speech (Today) -->
+    <string name="ui_msg_loading">Bir saniye, patilerimi topluyorum…</string>
+    <string name="ui_msg_no_sensor">Telefonun adımlarını sayamıyor ama ben yine de seni seviyorum.</string>
+    <string name="ui_msg_hungry">Karnım guruldadı… Kilere bir göz atar mısın?</string>
+    <string name="ui_msg_goal_done">Hedefi devirdik! Bugün patilerim havalarda.</string>
+    <string name="ui_msg_sad">Biraz canım sıkkın. %1$s adım daha atsak keyfim yerine gelir.</string>
+    <string name="ui_msg_start">Yeni bir gün! İlk adımı birlikte atalım mı?</string>
+    <string name="ui_msg_almost">Az kaldı! Sadece %1$s adım. Kuyruğum şimdiden sallanıyor.</string>
+    <string name="ui_msg_halfway">Yarıyı geçtik! %1$s adım daha, sonra şekerleme.</string>
+    <string name="ui_msg_keep_going">Güzel başlangıç. Hedefe %1$s adım var, haydi!</string>
+
+    <plurals name="ui_streak_days">
+        <item quantity="one">%1$d gün seri</item>
+        <item quantity="other">%1$d gün seri</item>
+    </plurals>
+
+    <!-- Cat -->
+    <string name="ui_cat_kicker">Can dostun</string>
+    <string name="ui_cat_pet_hint">Sevmek için dokun</string>
+    <string name="ui_mood_excited">Coşkulu</string>
+    <string name="ui_mood_happy">Keyfi yerinde</string>
+    <string name="ui_mood_hungry">Acıkmış</string>
+    <string name="ui_mood_sad">Biraz küskün</string>
+    <string name="ui_pantry_title">Kiler</string>
+    <string name="ui_pantry_hint">Bir mamaya dokun, kedine fırlat.</string>
+    <string name="ui_pantry_empty">Kiler boş. Dükkândan mama al.</string>
+    <string name="ui_shop_open">Mama dükkânı</string>
+    <string name="ui_react_purr">Mırrr… mırrr…</string>
+    <string name="ui_react_yum">Nyam! Çok lezzetliydi.</string>
+    <string name="ui_react_pet_limit">Biraz şekerleme yapayım, sonra yine sev.</string>
+    <string name="ui_react_full">Tıka basa doydum, sonra yerim!</string>
+    <string name="ui_react_bought">Kilere eklendi!</string>
+    <string name="ui_react_no_gold">Altının yetmiyor. Biraz yürüyelim mi?</string>
+    <string name="ui_react_pantry_full">Bu mamadan kilerde yeterince var.</string>
+    <string name="ui_react_ad_reward">Altın hesabına eklendi!</string>
+    <string name="ui_react_ad_failed">Reklam şu an yüklenemedi.</string>
+
+    <!-- Shop -->
+    <string name="ui_shop_title">Mama dükkânı</string>
+    <string name="ui_shop_subtitle">Adımlarınla kazandığın altını harca.</string>
+    <string name="ui_shop_owned">Kilerde: %1$d</string>
+    <string name="ui_shop_full">Dolu</string>
+    <string name="ui_ad_gold_title">+%1$d altın kazan</string>
+    <plurals name="ui_ad_left">
+        <item quantity="one">Bugün %1$d hakkın kaldı</item>
+        <item quantity="other">Bugün %1$d hakkın kaldı</item>
+    </plurals>
+
+    <!-- History -->
+    <string name="ui_history_kicker">Adım günlüğün</string>
+    <string name="ui_range_week">Hafta</string>
+    <string name="ui_range_month">Ay</string>
+    <string name="ui_history_total">TOPLAM ADIM</string>
+    <string name="ui_history_avg">günde ortalama %1$s adım</string>
+    <string name="ui_stat_distance">Mesafe</string>
+    <string name="ui_stat_calories">Kalori</string>
+    <string name="ui_stat_goal_days">Hedef günleri</string>
+    <string name="ui_stat_best_day">En iyi gün</string>
+    <string name="ui_streak_title">GÜNCEL SERİ</string>
+    <string name="ui_streak_best">Rekor %1$d</string>
+
+    <!-- Settings -->
+    <string name="ui_settings_title">Ayarlar</string>
+    <string name="ui_settings_profile">Profil</string>
+    <string name="ui_settings_your_name">Adın</string>
+    <string name="ui_settings_cat_name">Kedinin adı</string>
+    <string name="ui_settings_weight">Kilon</string>
+    <string name="ui_settings_goal">Hedef</string>
+    <string name="ui_settings_daily_goal">Günlük adım hedefi</string>
+    <string name="ui_settings_look">Görünüm</string>
+    <string name="ui_settings_dark">Karanlık mod</string>
+    <string name="ui_settings_language">Dil</string>
+    <string name="ui_settings_tracking">Takip ve bildirimler</string>
+    <string name="ui_settings_step_tracking">Adım sayımı</string>
+    <string name="ui_settings_notifications">Bildirimler</string>
+    <string name="ui_settings_reset">Tüm verileri sıfırla</string>
+    <string name="ui_settings_version">WalkKittie · sürüm %1$s</string>
+    <string name="ui_reset_title">Her şey sıfırlansın mı?</string>
+    <string name="ui_reset_body">Adımların, altınların, kilerin ve kedinin bilgileri silinir. Bu işlem geri alınamaz.</string>
+    <string name="ui_reset_confirm">Sıfırla</string>
+
+    <!-- Goal picker -->
+    <string name="ui_goal_tier_gentle">Yumuşak başlangıç</string>
+    <string name="ui_goal_tier_steady">Düzenli yürüyüşçü</string>
+    <string name="ui_goal_tier_active">Hareketli pati</string>
+    <string name="ui_goal_tier_athlete">Atlet kedi</string>
+
+    <!-- Onboarding -->
+    <string name="ui_onb_cat_hello">Merhaba! Seninle yürümeye hazırım.</string>
+    <string name="ui_onb_tagline">Sen yürü, kedin mutlu olsun.\nHer adım ona mama ve sevgi demek.</string>
+    <string name="ui_onb_start">Başlayalım</string>
+    <string name="ui_onb_finish">İzin ver ve başla</string>
+    <string name="ui_onb_name_title">Seni nasıl çağıralım?</string>
+    <string name="ui_onb_name_body">Kedin seni adınla selamlayacak.</string>
+    <string name="ui_onb_name_hint">Adın</string>
+    <string name="ui_onb_cat_title">Kedine bir isim ver</string>
+    <string name="ui_onb_cat_body">Bundan sonra her gün seni bekleyecek.</string>
+    <string name="ui_onb_goal_title">Günlük hedefin</string>
+    <string name="ui_onb_goal_body">Ulaşılabilir bir hedefle başla, sonra istediğin zaman değiştir.</string>
+    <string name="ui_onb_goal_hint">Çoğu kişi için 8.000 adım iyi bir başlangıç.</string>
+    <string name="ui_onb_perm_title">Son bir adım</string>
+    <string name="ui_onb_perm_body">Adımlarını sayabilmemiz için birkaç izne ihtiyacımız var.</string>
+    <string name="ui_onb_perm_steps">Fiziksel aktivite</string>
+    <string name="ui_onb_perm_steps_body">Adımlarını sayıp altına çevirmek için.</string>
+    <string name="ui_onb_perm_notif">Bildirimler</string>
+    <string name="ui_onb_perm_notif_body">Kedin acıktığında sana nazikçe haber verir.</string>
+    <string name="ui_onb_perm_privacy">Veriler cihazında kalır</string>
+    <string name="ui_onb_perm_privacy_body">Konum kullanmayız, adımların telefonundan çıkmaz.</string>
+    <string name="ui_onb_save_failed">Bir şeyler ters gitti, tekrar dener misin?</string>
+</resources>

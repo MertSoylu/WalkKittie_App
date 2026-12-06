@@ -9,16 +9,13 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
-import com.mert.paticat.ui.theme.WalkkittieTheme
 import androidx.activity.result.contract.ActivityResultContracts
-import com.mert.paticat.ui.screens.main.MainScreen
 import javax.inject.Inject
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import androidx.activity.result.IntentSenderRequest
 import com.mert.paticat.update.InAppUpdateManager
 
 @AndroidEntryPoint
@@ -72,8 +69,8 @@ class MainActivity : AppCompatActivity() {
                 val currentLang = if (!currentAppLocales.isEmpty) currentAppLocales.get(0)?.language else null
 
                 if (savedLanguage != currentLang) {
-                        val appLocale = androidx.core.os.LocaleListCompat.forLanguageTags(savedLanguage)
-                        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(appLocale)
+                    val appLocale = androidx.core.os.LocaleListCompat.forLanguageTags(savedLanguage)
+                    androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(appLocale)
                 }
             }
         }
@@ -86,10 +83,11 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             val isDarkMode by viewModel.isDarkMode.collectAsStateWithLifecycle()
-            val currentThemeColor by viewModel.currentThemeColor.collectAsStateWithLifecycle()
-
-            WalkkittieTheme(darkTheme = isDarkMode, themeColor = currentThemeColor) {
-                MainScreen()
+            val catCoat by viewModel.catCoat.collectAsStateWithLifecycle()
+            com.mert.paticat.ui.theme.WalkkittieTheme(darkTheme = isDarkMode) {
+                androidx.compose.runtime.CompositionLocalProvider(com.mert.paticat.ui.designsystem.LocalCatCoat provides catCoat) {
+                    com.mert.paticat.ui.screens.main.MainScreen()
+                }
             }
         }
     }

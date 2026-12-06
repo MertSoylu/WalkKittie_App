@@ -1,13 +1,12 @@
 package com.mert.paticat
 
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
-import com.mert.paticat.domain.model.Cat
-import com.mert.paticat.domain.repository.CatRepository
+import com.mert.paticat.domain.model.DailyStats
+import com.mert.paticat.domain.model.UserProfile
 import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.UserProfileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -20,7 +19,9 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModelTest {
@@ -29,14 +30,7 @@ class MainViewModelTest {
 
     private lateinit var preferencesRepository: UserPreferencesRepository
     private lateinit var userProfileRepository: UserProfileRepository
-    private lateinit var catRepository: CatRepository
     private lateinit var healthRepository: HealthRepository
-
-    private lateinit var pendingRewardXp: MutableStateFlow<Int>
-    private lateinit var pendingRewardGold: MutableStateFlow<Int>
-    private lateinit var stepBoostExpiresAt: MutableStateFlow<Long>
-    private lateinit var xpBoostExpiresAt: MutableStateFlow<Long>
-    private lateinit var comboBoostExpiresAt: MutableStateFlow<Long>
 
     @Before
     fun setup() {
@@ -44,14 +38,11 @@ class MainViewModelTest {
 
         preferencesRepository = mock()
         userProfileRepository = mock()
-        catRepository = mock()
         healthRepository = mock()
 
-        pendingRewardXp = MutableStateFlow(0)
-        pendingRewardGold = MutableStateFlow(0)
-        stepBoostExpiresAt = MutableStateFlow(0L)
-        xpBoostExpiresAt = MutableStateFlow(0L)
-        comboBoostExpiresAt = MutableStateFlow(0L)
+        // Defaults: no profile and no stats. Streak tests override these before creating the ViewModel.
+        kotlinx.coroutines.runBlocking { whenever(userProfileRepository.getUserProfileOnce()).thenReturn(null) }
+        whenever(healthRepository.getStatsForDateRange(any(), any())).thenReturn(flowOf(emptyList()))
     }
 
     @After
@@ -59,60 +50,79 @@ class MainViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private suspend fun createViewModel(): MainViewModel {
-        whenever(preferencesRepository.isLanguageSelected).thenReturn(flowOf(true))
-        whenever(preferencesRepository.isOnboardingCompleted).thenReturn(flowOf(true))
-        whenever(preferencesRepository.selectedTheme).thenReturn(flowOf("Standard"))
-        whenever(preferencesRepository.isDarkMode).thenReturn(flowOf(false))
-        whenever(preferencesRepository.lastSeenLevel).thenReturn(flowOf(1))
-        whenever(preferencesRepository.pendingRewardXp).thenReturn(pendingRewardXp)
-        whenever(preferencesRepository.pendingRewardGold).thenReturn(pendingRewardGold)
-        whenever(preferencesRepository.stepBoostExpiresAt).thenReturn(stepBoostExpiresAt)
-        whenever(preferencesRepository.xpBoostExpiresAt).thenReturn(xpBoostExpiresAt)
-        whenever(preferencesRepository.comboBoostExpiresAt).thenReturn(comboBoostExpiresAt)
-
-        whenever(catRepository.getCat()).thenReturn(flowOf(Cat()))
-        whenever(userProfileRepository.getUserProfileOnce()).thenReturn(null)
-        whenever(healthRepository.getStatsForDate(any())).thenReturn(flowOf(null))
+    private fun createViewModel(onboardingCompleted: Boolean, darkMode: Boolean = false): MainViewModel {
+        whenever(preferencesRepository.isOnboardingCompleted).thenReturn(flowOf(onboardingCompleted))
+        whenever(preferencesRepository.isDarkMode).thenReturn(flowOf(darkMode))
 
         return MainViewModel(
             preferencesRepository = preferencesRepository,
             userProfileRepository = userProfileRepository,
-            catRepository = catRepository,
             healthRepository = healthRepository
         )
     }
 
     @Test
-    fun `visible reward notification updates when pending boosted rewards change`() = runTest {
-        val viewModel = createViewModel()
-        pendingRewardXp.value = 2
-        pendingRewardGold.value = 2
+    fun `start destination is main once onboarding is completed`() = runTest {
+        val viewModel = createViewModel(onboardingCompleted = true)
         advanceUntilIdle()
 
-        assertEquals(2, viewModel.rewardNotificationData.value?.xp)
-        assertEquals(2, viewModel.rewardNotificationData.value?.gold)
-
-        // Second notification goes to queue (ViewModel shows one at a time)
-        pendingRewardXp.value = 4
-        pendingRewardGold.value = 3
-        advanceUntilIdle()
-
-        assertEquals(2, viewModel.rewardNotificationData.value?.xp)
-        assertEquals(2, viewModel.rewardNotificationData.value?.gold)
+        assertEquals("main", viewModel.startDestination.value)
     }
 
     @Test
-    fun `reward notification marks active gold and xp boosts`() = runTest {
-        val viewModel = createViewModel()
-        val future = System.currentTimeMillis() + 60_000L
-        stepBoostExpiresAt.value = future
-        xpBoostExpiresAt.value = future
-        pendingRewardXp.value = 2
-        pendingRewardGold.value = 2
+    fun `start destination is onboarding before onboarding is completed`() = runTest {
+        val viewModel = createViewModel(onboardingCompleted = false)
         advanceUntilIdle()
 
-        assertEquals(true, viewModel.rewardNotificationData.value?.isGoldBoosted)
-        assertEquals(true, viewModel.rewardNotificationData.value?.isXpBoosted)
+        assertEquals("onboarding", viewModel.startDestination.value)
+    }
+
+    @Test
+    fun `dark mode follows the stored preference`() = runTest {
+        val viewModel = createViewModel(onboardingCompleted = true, darkMode = true)
+        advanceUntilIdle()
+
+        assertEquals(true, viewModel.isDarkMode.value)
+    }
+
+    @Test
+    fun `streak counts consecutive goal days ending today and stores it`() = runTest {
+        val today = LocalDate.now()
+        val profile = UserProfile(dailyStepGoal = 1000, currentStreak = 0, longestStreak = 1)
+        whenever(userProfileRepository.getUserProfileOnce()).thenReturn(profile)
+        whenever(healthRepository.getStatsForDateRange(any(), any())).thenReturn(
+            flowOf(
+                listOf(
+                    DailyStats(date = today.minusDays(3), steps = 200),
+                    DailyStats(date = today.minusDays(2), steps = 1500),
+                    DailyStats(date = today.minusDays(1), steps = 1200),
+                    DailyStats(date = today, steps = 1000)
+                )
+            )
+        )
+
+        createViewModel(onboardingCompleted = true)
+        advanceUntilIdle()
+
+        verify(userProfileRepository).updateProfile(
+            profile.copy(currentStreak = 3, longestStreak = 3)
+        )
+    }
+
+    @Test
+    fun `a missed goal today ends the streak at zero`() = runTest {
+        val today = LocalDate.now()
+        val profile = UserProfile(dailyStepGoal = 1000, currentStreak = 2, longestStreak = 2)
+        whenever(userProfileRepository.getUserProfileOnce()).thenReturn(profile)
+        whenever(healthRepository.getStatsForDateRange(any(), any())).thenReturn(
+            flowOf(listOf(DailyStats(date = today.minusDays(1), steps = 5000)))
+        )
+
+        createViewModel(onboardingCompleted = true)
+        advanceUntilIdle()
+
+        verify(userProfileRepository).updateProfile(
+            profile.copy(currentStreak = 0, longestStreak = 2)
+        )
     }
 }

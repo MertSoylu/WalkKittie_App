@@ -2,134 +2,50 @@ package com.mert.paticat.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.googlefonts.Font
-import androidx.compose.ui.text.googlefonts.GoogleFont
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.mert.paticat.R
 
-private val provider = GoogleFont.Provider(
-    providerAuthority = "com.google.android.gms.fonts",
-    providerPackage = "com.google.android.gms",
-    certificates = R.array.com_google_android_gms_fonts_certs
-)
-private val NunitoFont = GoogleFont("Nunito")
+@OptIn(ExperimentalTextApi::class)
+private fun variable(res: Int, w: FontWeight) =
+    Font(res, w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
 
-val WalkkittieFontFamily = FontFamily(
-    Font(googleFont = NunitoFont, fontProvider = provider, weight = FontWeight.Normal),
-    Font(googleFont = NunitoFont, fontProvider = provider, weight = FontWeight.Medium),
-    Font(googleFont = NunitoFont, fontProvider = provider, weight = FontWeight.SemiBold),
-    Font(googleFont = NunitoFont, fontProvider = provider, weight = FontWeight.Bold),
-    Font(googleFont = NunitoFont, fontProvider = provider, weight = FontWeight.ExtraBold),
-    Font(googleFont = NunitoFont, fontProvider = provider, weight = FontWeight.Normal),
+/** Chunky, rounded display face — numbers, titles, buttons. Bundled variable font (OFL). */
+val DisplayFamily = FontFamily(
+    variable(R.font.baloo2, FontWeight.Medium),
+    variable(R.font.baloo2, FontWeight.SemiBold),
+    variable(R.font.baloo2, FontWeight.Bold),
+    variable(R.font.baloo2, FontWeight.ExtraBold),
 )
 
-val Typography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 52.sp,
-        lineHeight = 60.sp,
-        letterSpacing = (-0.5).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 40.sp,
-        lineHeight = 48.sp,
-        letterSpacing = (-0.25).sp
-    ),
-    displaySmall = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.15.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.25.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.25.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.15.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
-        letterSpacing = 0.15.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.4.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = WalkkittieFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
+/** Friendly, highly legible body face with full Turkish coverage. Bundled variable font (OFL). */
+val BodyFamily = FontFamily(
+    variable(R.font.nunito, FontWeight.Normal),
+    variable(R.font.nunito, FontWeight.Medium),
+    variable(R.font.nunito, FontWeight.SemiBold),
+    variable(R.font.nunito, FontWeight.Bold),
+    variable(R.font.nunito, FontWeight.ExtraBold),
+)
+
+val KittieTypography = Typography(
+    displayLarge = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.ExtraBold, fontSize = 64.sp, lineHeight = 64.sp, letterSpacing = (-0.02).em),
+    displayMedium = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.ExtraBold, fontSize = 48.sp, lineHeight = 50.sp, letterSpacing = (-0.02).em),
+    displaySmall = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.ExtraBold, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = (-0.01).em),
+    headlineLarge = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.ExtraBold, fontSize = 32.sp, lineHeight = 36.sp),
+    headlineMedium = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, lineHeight = 30.sp),
+    headlineSmall = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 26.sp),
+    titleLarge = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, lineHeight = 24.sp),
+    titleMedium = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, lineHeight = 22.sp),
+    titleSmall = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 20.sp),
+    bodyLarge = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.Medium, fontSize = 16.sp, lineHeight = 23.sp),
+    bodyMedium = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp),
+    bodySmall = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 16.sp),
+    labelLarge = TextStyle(fontFamily = DisplayFamily, fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 20.sp),
+    labelMedium = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.04.em),
+    labelSmall = TextStyle(fontFamily = BodyFamily, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 0.08.em),
 )

@@ -11,28 +11,24 @@ import com.mert.paticat.data.local.entity.*
     entities = [
         CatEntity::class,
         DailyStatsEntity::class,
-        MissionEntity::class,
         UserProfileEntity::class,
-        ReminderSettingsEntity::class,
-        MealEntity::class,
         InventoryEntity::class,
-        CatInteractionEntity::class,
-        EconomyEventEntity::class
+        EconomyEventEntity::class,
+        WalkSessionEntity::class,
+        UnlockedItemEntity::class
     ],
-    version = 15, // Version 15: Repair cat_interactions schema for broken upgrade paths
+    version = 17, // Version 17: cat play tokens + equipped cosmetics, walk_sessions, unlocked_items
     exportSchema = false
 )
 abstract class PatiCatDatabase : RoomDatabase() {
 
     abstract fun catDao(): CatDao
     abstract fun dailyStatsDao(): DailyStatsDao
-    abstract fun missionDao(): MissionDao
     abstract fun userProfileDao(): UserProfileDao
-    abstract fun reminderDao(): ReminderDao
-    abstract fun mealDao(): MealDao
     abstract fun inventoryDao(): InventoryDao
-    abstract fun catInteractionDao(): CatInteractionDao
     abstract fun economyEventDao(): EconomyEventDao
+    abstract fun walkSessionDao(): WalkSessionDao
+    abstract fun unlockedItemDao(): UnlockedItemDao
 
     companion object {
         const val DATABASE_NAME = "paticat_database"
@@ -110,6 +106,121 @@ abstract class PatiCatDatabase : RoomDatabase() {
         val MIGRATION_14_15 = object : Migration(14, 15) {
             override fun migrate(database: SupportSQLiteDatabase) {
                 normalizeCatInteractions(database)
+            }
+        }
+
+        val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Feature tables that no longer exist
+                database.execSQL("DROP TABLE IF EXISTS cat_interactions")
+                database.execSQL("DROP TABLE IF EXISTS missions")
+                database.execSQL("DROP TABLE IF EXISTS meals")
+                database.execSQL("DROP TABLE IF EXISTS reminder_settings")
+
+                // cat_state: happiness -> mood; energy/xp/level/foodPoints/sleep columns dropped
+                database.execSQL(
+                    "CREATE TABLE cat_state_new (" +
+                        "id INTEGER NOT NULL PRIMARY KEY, " +
+                        "name TEXT NOT NULL, " +
+                        "hunger INTEGER NOT NULL, " +
+                        "mood INTEGER NOT NULL, " +
+                        "coins INTEGER NOT NULL, " +
+                        "lastUpdated INTEGER NOT NULL, " +
+                        "lastInteractionTime INTEGER NOT NULL" +
+                        ")"
+                )
+                database.execSQL(
+                    "INSERT INTO cat_state_new (id, name, hunger, mood, coins, lastUpdated, lastInteractionTime) " +
+                        "SELECT id, name, hunger, happiness, MIN(MAX(coins, 0), 99999), lastUpdated, lastInteractionTime " +
+                        "FROM cat_state"
+                )
+                database.execSQL("DROP TABLE cat_state")
+                database.execSQL("ALTER TABLE cat_state_new RENAME TO cat_state")
+
+                // daily_stats: waterMl and caloriesConsumed dropped
+                database.execSQL(
+                    "CREATE TABLE daily_stats_new (" +
+                        "date TEXT NOT NULL PRIMARY KEY, " +
+                        "steps INTEGER NOT NULL, " +
+                        "caloriesBurned INTEGER NOT NULL, " +
+                        "distanceKm REAL NOT NULL, " +
+                        "activeMinutes INTEGER NOT NULL, " +
+                        "lastSyncTime INTEGER NOT NULL" +
+                        ")"
+                )
+                database.execSQL(
+                    "INSERT INTO daily_stats_new (date, steps, caloriesBurned, distanceKm, activeMinutes, lastSyncTime) " +
+                        "SELECT date, steps, caloriesBurned, distanceKm, activeMinutes, lastSyncTime FROM daily_stats"
+                )
+                database.execSQL("DROP TABLE daily_stats")
+                database.execSQL("ALTER TABLE daily_stats_new RENAME TO daily_stats")
+
+                // user_profile: water/calorie goals and XP dropped
+                database.execSQL(
+                    "CREATE TABLE user_profile_new (" +
+                        "id INTEGER NOT NULL PRIMARY KEY, " +
+                        "name TEXT NOT NULL, " +
+                        "gender TEXT NOT NULL, " +
+                        "weight REAL NOT NULL, " +
+                        "dailyStepGoal INTEGER NOT NULL, " +
+                        "currentStreak INTEGER NOT NULL, " +
+                        "longestStreak INTEGER NOT NULL" +
+                        ")"
+                )
+                database.execSQL(
+                    "INSERT INTO user_profile_new (id, name, gender, weight, dailyStepGoal, currentStreak, longestStreak) " +
+                        "SELECT id, name, gender, weight, dailyStepGoal, currentStreak, longestStreak FROM user_profile"
+                )
+                database.execSQL("DROP TABLE user_profile")
+                database.execSQL("ALTER TABLE user_profile_new RENAME TO user_profile")
+
+                // Pantry: keep only the foods that still exist in the shop
+                database.execSQL(
+                    "DELETE FROM inventory WHERE foodItemId NOT IN ('dry_food', 'canned_food', 'tuna', 'premium_feast')"
+                )
+            }
+        }
+
+        val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // economy_events entity declares no indices; drop legacy ones from MIGRATION_11_12 so every upgrade path converges
+                database.execSQL("DROP INDEX IF EXISTS index_economy_events_date")
+                database.execSQL("DROP INDEX IF EXISTS index_economy_events_source")
+                database.execSQL("DROP INDEX IF EXISTS index_economy_events_timestamp")
+                // Column defaults here must match the @ColumnInfo(defaultValue) values in CatEntity
+                database.execSQL("ALTER TABLE cat_state ADD COLUMN playTokens INTEGER NOT NULL DEFAULT 0")
+                // welcome gift: existing players start Faz B with the same 3 tokens as new installs
+                database.execSQL("UPDATE cat_state SET playTokens = 3")
+                database.execSQL("ALTER TABLE cat_state ADD COLUMN equippedHatId TEXT")
+                database.execSQL("ALTER TABLE cat_state ADD COLUMN equippedCollarId TEXT")
+                database.execSQL("ALTER TABLE cat_state ADD COLUMN equippedSceneId TEXT NOT NULL DEFAULT 'scene_cushion'")
+
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS walk_sessions (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "date TEXT NOT NULL, " +
+                        "startTime INTEGER NOT NULL, " +
+                        "endTime INTEGER NOT NULL, " +
+                        "durationSec INTEGER NOT NULL, " +
+                        "targetDurationMin INTEGER NOT NULL, " +
+                        "steps INTEGER NOT NULL, " +
+                        "distanceKm REAL NOT NULL, " +
+                        "calories INTEGER NOT NULL, " +
+                        "avgCadence INTEGER NOT NULL, " +
+                        "briskSeconds INTEGER NOT NULL, " +
+                        "coinsEarned INTEGER NOT NULL, " +
+                        "tokensEarned INTEGER NOT NULL" +
+                        ")"
+                )
+
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS unlocked_items (" +
+                        "itemId TEXT NOT NULL PRIMARY KEY, " +
+                        "category TEXT NOT NULL, " +
+                        "unlockedAt INTEGER NOT NULL, " +
+                        "count INTEGER NOT NULL" +
+                        ")"
+                )
             }
         }
 

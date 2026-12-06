@@ -1,0 +1,257 @@
+package com.mert.paticat.ui.designsystem
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.mert.paticat.ui.screens.common.DayBar
+import com.mert.paticat.ui.theme.Kittie
+import com.mert.paticat.ui.theme.Motion
+import kotlinx.coroutines.delay
+import java.time.format.TextStyle as JTextStyle
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * The hero gauge: a 260° "trail" made of a thick inked track. The fill springs in
+ * from zero, a glint travels along it every few seconds, and a paw token rides the tip.
+ * Past 100% the fill turns into a tangerine→butter gradient.
+ */
+@Composable
+fun StepGauge(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    stroke: Dp = 26.dp,
+    center: @Composable BoxScope.() -> Unit,
+) {
+    val c = Kittie.colors
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(progress) {
+        delay(120)
+        anim.animateTo(progress.coerceIn(0f, 1f), Motion.gauge())
+    }
+    val glintT = rememberInfiniteTransition(label = "glint")
+    val glint by glintT.animateFloat(
+        -0.3f, 1.6f,
+        infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart), label = "g"
+    )
+    val start = 140f
+    val sweepAll = 260f
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = stroke.toPx()
+            val outline = 2.5.dp.toPx()
+            val inset = sw / 2 + outline + 4.dp.toPx()
+            val arcSize = Size(size.minDimension - inset * 2, size.minDimension - inset * 2)
+            val tl = Offset((size.width - arcSize.width) / 2, (size.height - arcSize.height) / 2)
+            // shadow
+            drawArc(c.shadow, start, sweepAll, false, tl + Offset(0f, 4.dp.toPx()), arcSize, style = Stroke(sw + outline * 2, cap = StrokeCap.Round))
+            // track
+            drawArc(c.line, start, sweepAll, false, tl, arcSize, style = Stroke(sw + outline * 2, cap = StrokeCap.Round))
+            drawArc(c.paperDeep, start, sweepAll, false, tl, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+            // milestone dots every 25%
+            val radius = arcSize.width / 2
+            val cx = tl.x + radius; val cy = tl.y + radius
+            for (i in 1..3) {
+                val a = Math.toRadians((start + sweepAll * i / 4f).toDouble())
+                drawCircle(c.inkFaint, 2.5.dp.toPx(), Offset(cx + cos(a).toFloat() * radius, cy + sin(a).toFloat() * radius))
+            }
+            val p = anim.value
+            if (p > 0.001f) {
+                val sweep = sweepAll * p
+                val brush = if (p >= 0.999f) Brush.sweepGradient(
+                    0f to c.butter, 0.4f to c.tangerine, 0.75f to c.blush, 1f to c.butter, center = Offset(cx, cy)
+                ) else null
+                if (brush != null) drawArc(brush, start, sweep, false, tl, arcSize, style = Stroke(sw - 6.dp.toPx(), cap = StrokeCap.Round))
+                else drawArc(c.tangerine, start, sweep, false, tl, arcSize, style = Stroke(sw - 6.dp.toPx(), cap = StrokeCap.Round))
+                // glint
+                val g = glint
+                if (g in 0f..1f) {
+                    val gStart = start + sweep * g
+                    val gLen = (sweep * 0.12f).coerceAtMost(26f)
+                    if (gStart + gLen <= start + sweep) {
+                        drawArc(Color.White.copy(alpha = 0.55f), gStart, gLen, false, tl, arcSize, style = Stroke(sw * 0.28f, cap = StrokeCap.Round))
+                    }
+                }
+                // tip token
+                val a = Math.toRadians((start + sweep).toDouble())
+                val tip = Offset(cx + cos(a).toFloat() * radius, cy + sin(a).toFloat() * radius)
+                drawCircle(c.shadow, sw * 0.62f, tip + Offset(0f, 2.dp.toPx()))
+                drawCircle(c.card, sw * 0.62f, tip)
+                drawCircle(c.line, sw * 0.62f, tip, style = Stroke(outline))
+                drawPaw(tip, sw * 0.42f, c.tangerine)
+            }
+        }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = center)
+    }
+}
+
+/** Minimal paw glyph: one pad + four toes. */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPaw(center: Offset, size: Float, color: Color) {
+    drawOval(color, Offset(center.x - size * 0.42f, center.y - size * 0.05f), Size(size * 0.84f, size * 0.62f))
+    val toes = listOf(-0.5f to -0.32f, -0.18f to -0.58f, 0.18f to -0.58f, 0.5f to -0.32f)
+    toes.forEach { (dx, dy) -> drawCircle(color, size * 0.17f, Offset(center.x + dx * size, center.y + dy * size)) }
+}
+
+/**
+ * Daily step bars. Bars grow from the floor one after another with a soft bounce,
+ * a dashed goal line floats over them, and tapping a bar pops a value tag.
+ */
+@Composable
+fun StepBars(
+    days: List<DayBar>,
+    modifier: Modifier = Modifier,
+    chartHeight: Dp = 150.dp,
+    animationKey: Any? = days.size,
+    showAllLabels: Boolean = days.size <= 7,
+) {
+    val c = Kittie.colors
+    if (days.isEmpty()) return
+    val locale = LocalConfiguration.current.locales[0]
+    val fmt = rememberNumberFormat()
+    val goal = days.last().goal.coerceAtLeast(1)
+    val maxV = maxOf(days.maxOf { it.steps }, goal).toFloat() * 1.08f
+    var selected by remember(animationKey) { mutableIntStateOf(-1) }
+    val gap = if (days.size <= 7) 10.dp else 3.dp
+
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(chartHeight)) {
+            // goal line
+            Canvas(Modifier.fillMaxSize()) {
+                val y = size.height * (1f - goal / maxV)
+                drawLine(
+                    c.inkSoft.copy(alpha = 0.7f), Offset(0f, y), Offset(size.width, y),
+                    strokeWidth = 1.6.dp.toPx(), cap = StrokeCap.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 6.dp.toPx()))
+                )
+            }
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
+                days.forEachIndexed { i, d ->
+                    val grow = remember(animationKey, i) { Animatable(0f) }
+                    LaunchedEffect(animationKey, i) {
+                        delay(i * (if (days.size <= 7) 60L else 18L))
+                        grow.animateTo(1f, Motion.pop())
+                    }
+                    val frac = (d.steps / maxV).coerceIn(0f, 1f)
+                    val color = when {
+                        d.isToday -> c.tangerine
+                        d.reached -> c.teal
+                        else -> c.paperDeep
+                    }
+                    val interaction = remember { MutableInteractionSource() }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable(interaction, null) { selected = if (selected == i) -1 else i },
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        val radius = if (days.size <= 7) 10.dp else 4.dp
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .fillMaxHeight((frac * grow.value).coerceAtLeast(0.035f))
+                                .graphicsLayer { transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f) }
+                                .clip(RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = radius / 2, bottomEnd = radius / 2))
+                                .background(if (selected == i) c.butter else color)
+                                .border(if (days.size <= 7) 2.dp else 1.5.dp, c.line, RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = radius / 2, bottomEnd = radius / 2))
+                        )
+                        if (d.reached && days.size <= 7) {
+                            Canvas(Modifier.fillMaxWidth().height(chartHeight).graphicsLayer { alpha = grow.value }) {
+                                val y = size.height * (1f - (frac * grow.value).coerceAtLeast(0.035f)) - 12.dp.toPx()
+                                drawPaw(Offset(size.width / 2, y), 11.dp.toPx(), c.teal)
+                            }
+                        }
+                    }
+                }
+            }
+            // value tag
+            if (selected in days.indices) {
+                val d = days[selected]
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = true,
+                    enter = scaleIn(Motion.pop(), 0.6f) + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                    modifier = Modifier.align(Alignment.TopCenter)
+                ) {
+                    Text(
+                        "${fmt.format(d.steps)} · ${d.date.dayOfMonth} ${d.date.month.getDisplayName(JTextStyle.SHORT, locale)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.onAccent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(c.butter)
+                            .border(1.5.dp, c.line, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            days.forEachIndexed { i, d ->
+                val show = showAllLabels || i % 5 == 0 || d.isToday
+                Text(
+                    text = if (!show) "" else if (days.size <= 7)
+                        d.date.dayOfWeek.getDisplayName(JTextStyle.SHORT, locale).take(3)
+                    else d.date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (d.isToday) c.ink else c.inkSoft,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}

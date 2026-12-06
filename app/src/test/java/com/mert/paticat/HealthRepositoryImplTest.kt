@@ -27,37 +27,24 @@ class HealthRepositoryImplTest {
     }
 
     @Test
-    fun `addWater inserts new entity when no record exists`() = runTest {
+    fun `updateSteps inserts a new row when none exists for today`() = runTest {
         whenever(dao.getStatsForDateOnce(any())).thenReturn(null)
 
-        repository.addWater(300)
+        repository.updateSteps(1200)
 
         val captor = argumentCaptor<DailyStatsEntity>()
         verify(dao).insertDailyStats(captor.capture())
-        assertEquals(300, captor.firstValue.waterMl)
+        assertEquals(1200, captor.firstValue.steps)
+        assertEquals(LocalDate.now().toString(), captor.firstValue.date)
     }
 
     @Test
-    fun `addWater accumulates on top of existing water`() = runTest {
+    fun `updateSteps overwrites steps of today's existing row`() = runTest {
         val today = LocalDate.now().toString()
-        whenever(dao.getStatsForDateOnce(any())).thenReturn(
-            DailyStatsEntity(date = today, waterMl = 500)
-        )
+        whenever(dao.getStatsForDateOnce(any())).thenReturn(DailyStatsEntity(date = today, steps = 500))
 
-        repository.addWater(300)
+        repository.updateSteps(900)
 
-        verify(dao).updateWater(any(), eq(800))
-    }
-
-    @Test
-    fun `removeWater clamps result at zero`() = runTest {
-        val today = LocalDate.now().toString()
-        whenever(dao.getStatsForDateOnce(any())).thenReturn(
-            DailyStatsEntity(date = today, waterMl = 100)
-        )
-
-        repository.removeWater(200)
-
-        verify(dao).updateWater(any(), eq(0))
+        verify(dao).updateSteps(any(), eq(900))
     }
 }

@@ -1,103 +1,125 @@
 package com.mert.paticat.ui.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import com.mert.paticat.ui.screens.walk.ActiveWalkScreen
+import com.mert.paticat.ui.screens.activities.Activity
+import com.mert.paticat.ui.screens.activities.ActivitiesScreen
+import com.mert.paticat.ui.screens.activities.FishingScreen
+import com.mert.paticat.ui.screens.activities.TrailScreen
+import com.mert.paticat.ui.screens.activities.FireflyScreen
+import com.mert.paticat.ui.screens.activities.PurrScreen
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.mert.paticat.ui.screens.cat.CatScreen
-import com.mert.paticat.ui.screens.games.GamesScreen
-import com.mert.paticat.ui.screens.profile.ProfileScreen
-import com.mert.paticat.ui.screens.profile.LevelInfoScreen
-import com.mert.paticat.ui.screens.statistics.StatisticsScreen
-import com.mert.paticat.ui.screens.welcome.OnboardingScreen
-import com.mert.paticat.ui.screens.welcome.SetupProfileScreen
+import com.mert.paticat.ui.screens.main.MainPagerScreen
+import com.mert.paticat.ui.screens.onboarding.OnboardingScreen
+import com.mert.paticat.ui.screens.settings.SettingsScreen
+import com.mert.paticat.ui.theme.Motion
 
 /**
- * Main Navigation Host for the app.
- *
- * TODO: Migrate to typed routes (`@Serializable object GamesRoute` + `composable<GamesRoute>`)
- * once the project adopts Navigation 2.8+ with the kotlinx-serialization plugin and
- * `androidx.navigation:navigation-compose` typed-route APIs. The current dependency in
- * `gradle/libs.versions.toml` is 2.8.5, but kotlinx-serialization plugin + runtime are not
- * yet on the classpath — adding them requires a separate dependency-bump PR. Until then,
- * route names live as plain strings in `Screen.kt`.
+ * Transitions:
+ *  - onboarding → main: the world "zooms in" (main scales down from 1.12 while fading in).
+ *  - main → settings: settings slides over on a spring while main recedes (scale 0.92 + dim).
  */
 @Composable
-fun PatiCatNavHost(
-    navController: NavHostController,
-    startDestination: String,
-    onLanguageSelected: (String) -> Unit = {}
-) {
+fun PatiCatNavHost(navController: NavHostController, startDestination: String) {
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        enterTransition = {
-            fadeIn(animationSpec = tween(500))
-        },
-        exitTransition = {
-            fadeOut(animationSpec = tween(500))
-        }
+        enterTransition = { fadeIn(Motion.fade(300)) },
+        exitTransition = { fadeOut(Motion.fade(200)) },
     ) {
-        // First Launch Language Selection
-        composable(Screen.Language.route) {
-            com.mert.paticat.ui.screens.welcome.LanguageSelectionScreen(
-                onLanguageSelected = { lang ->
-                    onLanguageSelected(lang)
-                    // Fallback navigation if activity doesn't restart
-                    navController.navigate(Screen.Welcome.route) {
-                        popUpTo(Screen.Language.route) { inclusive = true }
-                    }
-                }
-            )
-        }
-        
-        // Onboarding Flow
-        composable(Screen.Welcome.route) {
+        composable(
+            Screen.Onboarding.route,
+            exitTransition = { scaleOut(tween(420, easing = Motion.EmphasizedAccelerate), targetScale = 0.9f) + fadeOut(tween(360)) },
+        ) {
             OnboardingScreen(
-                onFinish = {
-                    navController.navigate(Screen.Setup.route)
-                }
-            )
-        }
-        
-        composable(Screen.Setup.route) {
-            SetupProfileScreen(
-                onSetupComplete = {
-                    navController.navigate(Screen.MainApp.route) {
-                        popUpTo(Screen.Welcome.route) { inclusive = true }
-                    }
-                }
-            )
-        }
-
-        // Main App Container (Swipe Navigation)
-        composable(Screen.MainApp.route) {
-            com.mert.paticat.ui.screens.main.MainPagerScreen(
-                onNavigateToGames = { navController.navigate(Screen.Games.route) },
-                onNavigateToLevelInfo = { navController.navigate(Screen.LevelInfo.route) },
-                onResetComplete = {
-                    navController.navigate(Screen.Welcome.route) {
+                onFinished = {
+                    navController.navigate(Screen.Main.route) {
                         popUpTo(0) { inclusive = true }
                     }
                 }
             )
         }
-        
-        // Full Screen Features
-        composable(Screen.Games.route) {
-            GamesScreen(
-                onBackClick = { navController.popBackStack() }
+
+        composable(
+            Screen.Main.route,
+            enterTransition = { scaleIn(tween(700, easing = Motion.EmphasizedDecelerate), initialScale = 1.12f) + fadeIn(tween(450)) },
+            exitTransition = { scaleOut(tween(420, easing = Motion.Emphasized), targetScale = 0.92f) + fadeOut(tween(420), targetAlpha = 0.35f) },
+            popEnterTransition = { scaleIn(tween(460, easing = Motion.Emphasized), initialScale = 0.92f) + fadeIn(tween(300), initialAlpha = 0.35f) },
+        ) {
+            MainPagerScreen(
+                onOpenSettings = { navController.navigate(Screen.Settings.route) },
+                onOpenWalk = { navController.navigate(Screen.Walk.route) { launchSingleTop = true } },
+                onOpenActivities = { navController.navigate(Screen.Activities.route) { launchSingleTop = true } },
             )
         }
-        
-        composable(Screen.LevelInfo.route) {
-            LevelInfoScreen(
-                onBack = { navController.popBackStack() }
+
+        composable(
+            Screen.Settings.route,
+            enterTransition = { slideInHorizontally(Motion.slide) { it } + fadeIn(tween(200)) },
+            exitTransition = { fadeOut(tween(200)) },
+            popExitTransition = { slideOutHorizontally(tween(380, easing = Motion.EmphasizedAccelerate)) { it } + fadeOut(tween(380)) },
+        ) {
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onResetDone = {
+                    navController.navigate(Screen.Onboarding.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                }
             )
         }
+
+        // Walk rises from the bottom like a sheet of paper being lifted.
+        composable(
+            Screen.Walk.route,
+            enterTransition = { slideInVertically(Motion.slide) { it / 3 } + fadeIn(tween(260)) + scaleIn(tween(420, easing = Motion.EmphasizedDecelerate), initialScale = 0.96f) },
+            popExitTransition = { slideOutVertically(tween(360, easing = Motion.EmphasizedAccelerate)) { it / 3 } + fadeOut(tween(300)) },
+        ) { ActiveWalkScreen(onBack = { navController.popBackStack() }) }
+
+        composable(
+            Screen.Activities.route,
+            enterTransition = { slideInHorizontally(Motion.slide) { it } + fadeIn(tween(200)) },
+            exitTransition = { scaleOut(tween(380, easing = Motion.Emphasized), targetScale = 0.94f) + fadeOut(tween(380), targetAlpha = 0.4f) },
+            popEnterTransition = { scaleIn(tween(420, easing = Motion.Emphasized), initialScale = 0.94f) + fadeIn(tween(300), initialAlpha = 0.4f) },
+            popExitTransition = { slideOutHorizontally(tween(380, easing = Motion.EmphasizedAccelerate)) { it } + fadeOut(tween(380)) },
+        ) {
+            ActivitiesScreen(onBack = { navController.popBackStack() }, onOpen = { a ->
+                navController.navigate(when (a) {
+                    Activity.FISHING -> Screen.Fishing.route
+                    Activity.TRAIL -> Screen.Trail.route
+                    Activity.FIREFLY -> Screen.Firefly.route
+                    Activity.PURR -> Screen.Purr.route
+                }) { launchSingleTop = true }
+            })
+        }
+        // Each game opens like a postcard zooming toward you.
+        gameRoute(navController, Screen.Fishing.route) { back -> FishingScreen(onBack = back) }
+        gameRoute(navController, Screen.Trail.route) { back -> TrailScreen(onBack = back) }
+        gameRoute(navController, Screen.Firefly.route) { back -> FireflyScreen(onBack = back) }
+        gameRoute(navController, Screen.Purr.route) { back -> PurrScreen(onBack = back) }
     }
+}
+
+/** Each game opens like a postcard zooming toward you. */
+private fun androidx.navigation.NavGraphBuilder.gameRoute(
+    navController: NavHostController,
+    route: String,
+    body: @Composable (back: () -> Unit) -> Unit,
+) {
+    composable(
+        route,
+        enterTransition = { scaleIn(tween(520, easing = Motion.EmphasizedDecelerate), initialScale = 0.82f) + fadeIn(tween(300)) },
+        popExitTransition = { scaleOut(tween(340, easing = Motion.EmphasizedAccelerate), targetScale = 0.86f) + fadeOut(tween(300)) },
+    ) { body { navController.popBackStack() } }
 }

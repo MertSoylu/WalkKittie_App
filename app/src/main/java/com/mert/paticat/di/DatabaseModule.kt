@@ -32,7 +32,9 @@ object DatabaseModule {
                 PatiCatDatabase.MIGRATION_11_12,
                 PatiCatDatabase.MIGRATION_12_13,
                 PatiCatDatabase.MIGRATION_13_14,
-                PatiCatDatabase.MIGRATION_14_15
+                PatiCatDatabase.MIGRATION_14_15,
+                PatiCatDatabase.MIGRATION_15_16,
+                PatiCatDatabase.MIGRATION_16_17
             )
             // Only allow destructive migration from versions before explicit migrations existed.
             // Versions 8+ are covered by explicit migrations — a missing migration will crash
@@ -51,19 +53,7 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideMissionDao(database: PatiCatDatabase): MissionDao = database.missionDao()
-
-    @Provides
-    @Singleton
     fun provideUserProfileDao(database: PatiCatDatabase): UserProfileDao = database.userProfileDao()
-
-    @Provides
-    @Singleton
-    fun provideReminderDao(database: PatiCatDatabase): ReminderDao = database.reminderDao()
-
-    @Provides
-    @Singleton
-    fun provideMealDao(database: PatiCatDatabase): MealDao = database.mealDao()
 
     @Provides
     @Singleton
@@ -71,9 +61,13 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideCatInteractionDao(database: PatiCatDatabase): CatInteractionDao = database.catInteractionDao()
+    fun provideEconomyEventDao(database: PatiCatDatabase): EconomyEventDao = database.economyEventDao()
 
     @Provides
     @Singleton
-    fun provideEconomyEventDao(database: PatiCatDatabase): EconomyEventDao = database.economyEventDao()
+    fun provideWalkSessionDao(database: PatiCatDatabase): WalkSessionDao = database.walkSessionDao()
+
+    @Provides
+    @Singleton
+    fun provideUnlockedItemDao(database: PatiCatDatabase): UnlockedItemDao = database.unlockedItemDao()
 }

@@ -1,275 +1,244 @@
 package com.mert.paticat.ui.screens.main
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
+import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Pets
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
-import com.mert.paticat.MainViewModel
-import com.mert.paticat.ui.components.*
-import com.mert.paticat.ui.components.marshmallow.MarshmallowNavBar
-import com.mert.paticat.ui.navigation.Screen
-import com.mert.paticat.ui.navigation.getBottomNavItems
-import com.mert.paticat.ui.screens.cat.CatScreen
-import com.mert.paticat.ui.screens.home.HomeScreen
-import com.mert.paticat.ui.screens.profile.ProfileScreen
-import com.mert.paticat.ui.screens.statistics.StatisticsScreen
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.floor
-import kotlin.math.sin
-import kotlin.math.PI
-import androidx.compose.ui.util.lerp
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.spring
+import com.mert.paticat.R
+import com.mert.paticat.ui.designsystem.PaperBackground
+import com.mert.paticat.ui.designsystem.squishable
+import com.mert.paticat.ui.screens.cat.CatScreen
+import com.mert.paticat.ui.screens.history.HistoryScreen
+import com.mert.paticat.ui.screens.today.TodayScreen
+import com.mert.paticat.ui.theme.Kittie
+import com.mert.paticat.ui.theme.Motion
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.absoluteValue
+import kotlin.math.sin
 
-@OptIn(ExperimentalFoundationApi::class)
+private data class Tab(val label: Int, val icon: ImageVector)
+
+private val Tabs = listOf(
+    Tab(R.string.ui_tab_today, Icons.AutoMirrored.Rounded.DirectionsWalk),
+    Tab(R.string.ui_tab_cat, Icons.Rounded.Pets),
+    Tab(R.string.ui_tab_history, Icons.Rounded.Insights),
+)
+
+/** Space screens must leave at the bottom for the floating bar. */
+val BottomBarSpace = 112.dp
+
 @Composable
-fun MainPagerScreen(
-    onNavigateToGames: () -> Unit,
-    onNavigateToLevelInfo: () -> Unit = {},
-    onResetComplete: () -> Unit = {},
-    viewModel: MainViewModel = hiltViewModel()
-) {
-    val catName by viewModel.catName.collectAsStateWithLifecycle()
-    val bottomNavItems = getBottomNavItems()
+fun MainPagerScreen(onOpenSettings: () -> Unit, onOpenWalk: () -> Unit = {}, onOpenActivities: () -> Unit = {}) {
+    val pager = rememberPagerState { Tabs.size }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
 
-    val savedTab = rememberSaveable { mutableIntStateOf(0) }
-    val pagerState = rememberPagerState(initialPage = savedTab.intValue, pageCount = { bottomNavItems.size })
-    LaunchedEffect(pagerState.currentPage) { savedTab.intValue = pagerState.currentPage }
-    val coroutineScope = rememberCoroutineScope()
-
-    // Tutorial Logic
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("paticat_prefs", android.content.Context.MODE_PRIVATE) }
-    var showTutorial by remember { mutableStateOf(false) }
-    var currentStep by remember { mutableIntStateOf(0) }
-    var currentTargets by remember { mutableStateOf<List<TutorialTarget>>(emptyList()) }
-
-    // Mark existing users so they never see the tutorial.
-    // Fresh installs go through Welcome → Setup flow before reaching here,
-    // and the Setup screen sets "tutorial_new_user" = true.
-    // If we reach MainPagerScreen without that flag, skip all tutorials permanently.
-    val isTutorialEligible = remember {
-        if (!prefs.contains("tutorial_new_user")) {
-            // Existing user upgrading – mark all tutorials as done
-            val editor = prefs.edit()
-            listOf("home", "cat", "statistics", "profile").forEach { route ->
-                editor.putBoolean("tutorial_completed_v5_$route", true)
-            }
-            editor.putBoolean("tutorial_new_user", true)
-            editor.apply()
-            false
-        } else {
-            true
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.distinctUntilChanged().collect {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
     }
 
-    // Page Change Effect for Tutorial
-    LaunchedEffect(pagerState.currentPage, catName, isTutorialEligible) {
-        if (!isTutorialEligible) return@LaunchedEffect
-        // Wait until cat repo emits the user-provided name; tutorial copy
-        // interpolates `catName` into several strings.
-        if (catName.isBlank()) return@LaunchedEffect
-        val currentPage = bottomNavItems[pagerState.currentPage]
-        val prefKey = "tutorial_completed_v5_${currentPage.route}"
+    Box(Modifier.fillMaxSize()) {
+        PaperBackground(parallax = pager.currentPage + pager.currentPageOffsetFraction)
 
-        if (!prefs.getBoolean(prefKey, false)) {
-            val targets = when(currentPage) {
-                Screen.Home -> listOf(
-                    TutorialTarget(
-                        0,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_home_welcome_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_home_welcome_desc)
-                    ),
-                    TutorialTarget(
-                        1,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_home_cat_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_home_cat_desc, catName)
-                    ),
-                    TutorialTarget(
-                        2,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_home_goals_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_home_goals_desc)
-                    )
-                )
-                Screen.Cat -> listOf(
-                    TutorialTarget(
-                        0,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_cat_care_title, catName),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_cat_care_desc, catName)
-                    ),
-                    TutorialTarget(
-                        1,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_cat_food_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_cat_food_desc, catName)
-                    ),
-                    TutorialTarget(
-                        2,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_cat_games_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_cat_games_desc, catName)
-                    )
-                )
-                Screen.Statistics -> listOf(
-                    TutorialTarget(
-                        0,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_stats_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_stats_desc)
-                    ),
-                    TutorialTarget(
-                        1,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_stats_water_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_stats_water_desc)
-                    )
-                )
-                Screen.Profile -> listOf(
-                    TutorialTarget(
-                        0,
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_profile_title),
-                        com.mert.paticat.utils.UiText.StringResource(com.mert.paticat.R.string.tutorial_profile_desc)
-                    )
-                )
-                else -> emptyList()
-            }
-
-            if (targets.isNotEmpty()) {
-                currentTargets = targets
-                if (!showTutorial) {
-                    currentStep = 0
-                    showTutorial = true
-                }
-            }
-        }
-    }
-
-    // --- Main Layout ---
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // 2. Content
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 0.dp) // Pager goes full height, content inside usually has scroll padding
-        ) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxSize()
-            ) { page ->
-                val pageOffset = abs(
-                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                ).coerceIn(0f, 1f)
-
-                // İçerikleri barındıran Box
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = lerp(0.65f, 1f, 1f - pageOffset)
-                            scaleX = lerp(0.93f, 1f, 1f - pageOffset)
-                            scaleY = lerp(0.93f, 1f, 1f - pageOffset)
-                        }
-                ) {
-                    when (bottomNavItems[page]) {
-                        Screen.Home -> HomeScreen(
-                            isVisible = (pagerState.currentPage == page),
-                            onNavigate = { route ->
-                                when (route) {
-                                Screen.Games.route -> onNavigateToGames()
-                                Screen.Cat.route -> {
-                                    val catIndex = bottomNavItems.indexOf(Screen.Cat)
-                                    if (catIndex != -1) coroutineScope.launch { pagerState.animateScrollToPage(catIndex) }
-                                }
-                            }
-                        })
-                        Screen.Cat -> CatScreen(onNavigate = { route ->
-                            if (route == Screen.Games.route) onNavigateToGames()
-                        })
-                        Screen.Statistics -> StatisticsScreen()
-                        Screen.Profile -> ProfileScreen(
-                            onNavigateToLevelInfo = onNavigateToLevelInfo,
-                            onResetComplete = onResetComplete,
-                        )
-                        else -> Box(Modifier.fillMaxSize())
+        HorizontalPager(
+            state = pager,
+            beyondViewportPageCount = 1,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        // depth-parallax: neighbours recede, fade and drift slower than the finger
+                        val o = (pager.currentPage - page) + pager.currentPageOffsetFraction
+                        val a = o.absoluteValue.coerceIn(0f, 1f)
+                        alpha = 1f - 0.45f * a
+                        val s = 1f - 0.08f * a
+                        scaleX = s; scaleY = s
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (o > 0) 1f else 0f, 0.5f)
                     }
+            ) {
+                when (page) {
+                    0 -> TodayScreen(
+                        onOpenSettings = onOpenSettings,
+                        onOpenWalk = onOpenWalk,
+                        onOpenCat = { scope.launch { pager.animateScrollToPage(1, animationSpec = spring(0.82f, 300f)) } }
+                    )
+                    1 -> CatScreen(onOpenActivities = onOpenActivities)
+                    else -> HistoryScreen()
                 }
             }
         }
 
-        // 3. Floating Navigation Bar
+        // soft paper fade under the status bar so scrolled content never collides with the clock
         Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .padding(bottom = 0.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Kittie.colors.paper, Kittie.colors.paper.copy(alpha = 0.85f))
+                    )
+                )
+        )
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .height(18.dp)
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Kittie.colors.paper.copy(alpha = 0.85f), androidx.compose.ui.graphics.Color.Transparent)
+                    )
+                )
+        )
+
+        KittieTabBar(
+            pager = pager,
+            onSelect = { i -> scope.launch { pager.animateScrollToPage(i, animationSpec = spring(0.82f, 300f)) } },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding(),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            MarshmallowNavBar(
-                items = bottomNavItems,
-                selectedIndex = pagerState.currentPage,
-                pageOffset = pagerState.currentPageOffsetFraction,
-                onItemSelected = { index ->
-                    coroutineScope.launch {
-                        pagerState.animateScrollToPage(
-                            index,
-                            animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing)
-                        )
-                    }
-                }
-            )
-        }
-
-        // 4. Tutorial Overlay
-        if (showTutorial) {
-            TutorialOverlay(
-                show = showTutorial,
-                currentStep = currentStep,
-                targets = currentTargets,
-                onNext = {
-                    if (currentStep < currentTargets.size - 1) {
-                        currentStep++
-                    } else {
-                        showTutorial = false
-                        val currentPage = bottomNavItems[pagerState.currentPage]
-                        prefs.edit().putBoolean("tutorial_completed_v5_${currentPage.route}", true).apply()
-                    }
-                },
-                onSkip = {
-                    showTutorial = false
-                    val currentPage = bottomNavItems[pagerState.currentPage]
-                    prefs.edit().putBoolean("tutorial_completed_v5_${currentPage.route}", true).apply()
-                }
-            )
-        }
+                .navigationBarsPadding()
+                .padding(start = 28.dp, end = 28.dp, bottom = 14.dp)
+        )
     }
 }
 
+/**
+ * Floating sticker tab bar. The tangerine blob is bound to the pager's live scroll
+ * position, so it glides with the finger and stretches like jelly mid-travel.
+ * The newly selected icon pops and wiggles.
+ */
+@Composable
+private fun KittieTabBar(pager: PagerState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val c = Kittie.colors
+    val shape = RoundedCornerShape(32.dp)
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(68.dp)
+            .drawBehind {
+                drawRoundRect(c.shadow, Offset(0f, 5.dp.toPx()), Size(size.width, size.height), CornerRadius(32.dp.toPx()))
+            }
+            .clip(shape)
+            .background(c.card)
+            .border(2.dp, c.line, shape)
+            .padding(6.dp)
+    ) {
+        val segW = maxWidth / Tabs.size
+        val pos = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, Tabs.size - 1f)
+        val frac = pos - pos.toInt()
+        val stretch = 1f + 0.32f * sin(PI * frac).toFloat()
+        Box(
+            Modifier
+                .offset(x = segW * pos)
+                .width(segW)
+                .fillMaxHeight()
+                .graphicsLayer { scaleX = stretch; scaleY = 1f - (stretch - 1f) * 0.3f }
+                .clip(RoundedCornerShape(26.dp))
+                .background(c.tangerine)
+                .border(2.dp, c.line, RoundedCornerShape(26.dp))
+        )
+        Row(Modifier.fillMaxSize()) {
+            Tabs.forEachIndexed { i, tab ->
+                val selected = pager.targetPage == i
+                val pop = remember { Animatable(1f) }
+                val wiggle = remember { Animatable(0f) }
+                LaunchedEffect(selected) {
+                    if (selected) {
+                        launch { pop.snapTo(0.6f); pop.animateTo(1f, Motion.jelly()) }
+                        wiggle.animateTo(-14f, tween(90)); wiggle.animateTo(10f, tween(110)); wiggle.animateTo(0f, Motion.jelly())
+                    }
+                }
+                val interaction = remember { MutableInteractionSource() }
+                Row(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .squishable(interaction, 0.9f)
+                        .clickable(interaction, null) { onSelect(i) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+                ) {
+                    Icon(
+                        tab.icon, stringResource(tab.label),
+                        tint = if (selected) c.onAccent else c.inkSoft,
+                        modifier = Modifier
+                            .size(24.dp)
+                            .graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = wiggle.value }
+                    )
+                    AnimatedVisibility(
+                        visible = selected,
+                        enter = expandHorizontally(Motion.pop()) + fadeIn(Motion.fade(200, 60)),
+                        exit = shrinkHorizontally(Motion.fade(180)) + fadeOut(Motion.fade(120))
+                    ) {
+                        Row {
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(tab.label), style = MaterialTheme.typography.titleSmall, color = c.onAccent, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

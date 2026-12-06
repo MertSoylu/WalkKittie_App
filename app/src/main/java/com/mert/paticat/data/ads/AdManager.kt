@@ -26,7 +26,6 @@ class AdManager @Inject constructor(
                 else com.mert.paticat.BuildConfig.NATIVE_AD_ID
     
     val FOOD_AD_ID: String = com.mert.paticat.BuildConfig.FOOD_AD_ID
-    val SLEEP_AD_ID: String = com.mert.paticat.BuildConfig.SLEEP_AD_ID
 
     private val _nativeAd = MutableStateFlow<NativeAd?>(null)
     val nativeAd: StateFlow<NativeAd?> = _nativeAd.asStateFlow()

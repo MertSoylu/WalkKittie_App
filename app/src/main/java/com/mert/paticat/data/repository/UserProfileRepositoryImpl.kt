@@ -21,9 +21,7 @@ class UserProfileRepositoryImpl @Inject constructor(
 ) : UserProfileRepository {
 
     override fun getUserProfile(): Flow<UserProfile?> {
-        return userProfileDao.getUserProfile().map { entity ->
-            entity?.toDomain()
-        }
+        return userProfileDao.getUserProfile().map { entity -> entity?.toDomain() }
     }
 
     override suspend fun getUserProfileOnce(): UserProfile? {
@@ -31,8 +29,7 @@ class UserProfileRepositoryImpl @Inject constructor(
     }
 
     override suspend fun initializeProfileIfNeeded() {
-        val existing = userProfileDao.getUserProfileOnce()
-        if (existing == null) {
+        if (userProfileDao.getUserProfileOnce() == null) {
             userProfileDao.insertProfile(UserProfileEntity())
         }
     }
@@ -48,16 +45,4 @@ class UserProfileRepositoryImpl @Inject constructor(
     override suspend fun updateStepGoal(goal: Int) {
         userProfileDao.updateStepGoal(goal)
     }
-
-    override suspend fun updateWaterGoal(goal: Int) {
-        userProfileDao.updateWaterGoal(goal)
-    }
-
-    override suspend fun updateCalorieGoal(goal: Int) {
-        val current = userProfileDao.getUserProfileOnce()
-        current?.let {
-            userProfileDao.updateProfile(it.copy(dailyCalorieGoal = goal))
-        }
-    }
-
 }

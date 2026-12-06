@@ -9,47 +9,57 @@ import com.mert.paticat.data.local.entity.CatEntity
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Data Access Object for CatEntity operations.
+ * Data Access Object for CatEntity. Numeric changes are relative SQL updates with
+ * clamping, so concurrent writers (steps, shop, decay) cannot overwrite each other.
  */
 @Dao
 interface CatDao {
-    
+
     @Query("SELECT * FROM cat_state WHERE id = 1")
     fun getCat(): Flow<CatEntity?>
-    
+
     @Query("SELECT * FROM cat_state WHERE id = 1")
     suspend fun getCatOnce(): CatEntity?
-    
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCat(cat: CatEntity)
-    
+
     @Update
     suspend fun updateCat(cat: CatEntity)
-    
-    @Query("UPDATE cat_state SET hunger = :hunger WHERE id = 1")
-    suspend fun updateHunger(hunger: Int)
-    
-    @Query("UPDATE cat_state SET happiness = :happiness WHERE id = 1")
-    suspend fun updateHappiness(happiness: Int)
-    
-    @Query("UPDATE cat_state SET energy = :energy WHERE id = 1")
-    suspend fun updateEnergy(energy: Int)
-    
-    @Query("UPDATE cat_state SET xp = :xp, level = :level WHERE id = 1")
-    suspend fun updateXpAndLevel(xp: Long, level: Int)
 
-    @Query("UPDATE cat_state SET happiness = CASE WHEN happiness + :delta < 0 THEN 0 WHEN happiness + :delta > 100 THEN 100 ELSE happiness + :delta END WHERE id = 1")
-    suspend fun incrementHappiness(delta: Int)
-
-    @Query("UPDATE cat_state SET energy = CASE WHEN energy + :delta < 0 THEN 0 WHEN energy + :delta > 100 THEN 100 ELSE energy + :delta END WHERE id = 1")
-    suspend fun incrementEnergy(delta: Int)
-    
-    @Query("UPDATE cat_state SET foodPoints = :foodPoints WHERE id = 1")
-    suspend fun updateFoodPoints(foodPoints: Int)
-    
     @Query("UPDATE cat_state SET coins = :coins WHERE id = 1")
     suspend fun updateCoins(coins: Int)
 
-    @Query("UPDATE cat_state SET isSleeping = :isSleeping, sleepEndTime = :sleepEndTime, energy = :energy, lastUpdated = :lastUpdated WHERE id = 1")
-    suspend fun updateSleepState(isSleeping: Boolean, sleepEndTime: Long, energy: Int, lastUpdated: Long)
+    @Query("UPDATE cat_state SET mood = MIN(100, MAX(0, mood + :delta)) WHERE id = 1")
+    suspend fun addMood(delta: Int)
+
+    @Query("UPDATE cat_state SET hunger = MIN(100, MAX(0, hunger + :hungerDelta)), mood = MIN(100, MAX(0, mood + :moodDelta)) WHERE id = 1")
+    suspend fun addHungerAndMood(hungerDelta: Int, moodDelta: Int)
+
+    /** Applies decay only if [expectedLastUpdated] still matches, so the same hours are never applied twice. */
+    @Query(
+        "UPDATE cat_state SET hunger = MIN(100, MAX(0, hunger - :hungerLoss)), " +
+            "mood = MIN(100, MAX(0, mood - :moodLoss)), lastUpdated = :newLastUpdated " +
+            "WHERE id = 1 AND lastUpdated = :expectedLastUpdated"
+    )
+    suspend fun applyDecay(hungerLoss: Int, moodLoss: Int, expectedLastUpdated: Long, newLastUpdated: Long): Int
+
+    @Query("UPDATE cat_state SET lastInteractionTime = :time WHERE id = 1")
+    suspend fun updateLastInteractionTime(time: Long)
+
+    @Query("UPDATE cat_state SET playTokens = MAX(0, playTokens + :delta) WHERE id = 1")
+    suspend fun addPlayTokens(delta: Int)
+
+    /** Returns the number of rows changed: 1 if a token was spent, 0 if none was left. */
+    @Query("UPDATE cat_state SET playTokens = playTokens - 1 WHERE id = 1 AND playTokens > 0")
+    suspend fun spendPlayToken(): Int
+
+    @Query("UPDATE cat_state SET equippedHatId = :cosmeticId WHERE id = 1")
+    suspend fun setEquippedHat(cosmeticId: String?)
+
+    @Query("UPDATE cat_state SET equippedCollarId = :cosmeticId WHERE id = 1")
+    suspend fun setEquippedCollar(cosmeticId: String?)
+
+    @Query("UPDATE cat_state SET equippedSceneId = :cosmeticId WHERE id = 1")
+    suspend fun setEquippedScene(cosmeticId: String)
 }
