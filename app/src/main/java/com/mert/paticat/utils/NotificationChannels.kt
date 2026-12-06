@@ -14,6 +14,7 @@ object NotificationChannels {
 
     const val STEP_COUNTER_CHANNEL_ID = "step_counter_channel"
     const val CAT_STATUS_CHANNEL_ID = "cat_status_channel"
+    const val GOALS_CHANNEL_ID = "goals_channel"
 
     fun createAll(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -36,7 +37,15 @@ object NotificationChannels {
             description = context.getString(R.string.notif_channel_cat_status_desc)
         }
 
+        val goalsChannel = NotificationChannel(
+            GOALS_CHANNEL_ID,
+            context.getString(R.string.notif_channel_goals_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = context.getString(R.string.notif_channel_goals_desc)
+        }
+
         context.getSystemService(NotificationManager::class.java)
-            .createNotificationChannels(listOf(stepChannel, catChannel))
+            .createNotificationChannels(listOf(stepChannel, catChannel, goalsChannel))
     }
 }

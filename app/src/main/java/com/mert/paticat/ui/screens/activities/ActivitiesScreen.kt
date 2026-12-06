@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -29,6 +30,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,16 +43,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mert.paticat.R
+import com.mert.paticat.domain.model.EconomyConfig
+import com.mert.paticat.ui.designsystem.ButtonSize
 import com.mert.paticat.ui.designsystem.CoinPill
+import com.mert.paticat.ui.designsystem.KittieButton
+import com.mert.paticat.ui.designsystem.KittieDialog
 import com.mert.paticat.ui.designsystem.KittieIconButton
 import com.mert.paticat.ui.designsystem.KittieTag
 import com.mert.paticat.ui.designsystem.PaperBackground
+import com.mert.paticat.ui.designsystem.RollingNumber
 import com.mert.paticat.ui.designsystem.StickerSurface
 import com.mert.paticat.ui.designsystem.drawPaw
 import com.mert.paticat.ui.designsystem.dropIn
@@ -60,9 +70,16 @@ enum class Activity { FISHING, TRAIL, FIREFLY, PURR }
 
 /** Hub: four postcard-like stickers, each with its own tiny living vignette. */
 @Composable
-fun ActivitiesScreen(onBack: () -> Unit, onOpen: (Activity) -> Unit, viewModel: ActivitiesViewModel = hiltViewModel()) {
+fun ActivitiesScreen(
+    onBack: () -> Unit,
+    onOpen: (Activity) -> Unit,
+    onOpenWalk: () -> Unit = {},
+    viewModel: ActivitiesViewModel = hiltViewModel()
+) {
     val s by viewModel.uiState.collectAsStateWithLifecycle()
     val c = Kittie.colors
+    var showTokenInfo by remember { mutableStateOf(false) }
+
     Box(Modifier.fillMaxSize()) {
         PaperBackground()
         Column(
@@ -70,9 +87,9 @@ fun ActivitiesScreen(onBack: () -> Unit, onOpen: (Activity) -> Unit, viewModel: 
                 .statusBarsPadding().navigationBarsPadding().padding(20.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                KittieIconButton(Icons.AutoMirrored.Rounded.ArrowBack, null, onBack)
+                KittieIconButton(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.ui_back), onBack)
                 Spacer(Modifier.weight(1f))
-                TokenPill(s.tokens)
+                TokenPill(s.tokens, onClick = { showTokenInfo = true })
                 Spacer(Modifier.width(8.dp))
                 CoinPill(s.coins)
             }
@@ -82,15 +99,15 @@ fun ActivitiesScreen(onBack: () -> Unit, onOpen: (Activity) -> Unit, viewModel: 
             Spacer(Modifier.height(18.dp))
 
             val cards = listOf(
-                Triple(Activity.FISHING, R.string.act_fishing to R.string.act_fishing_body, c.sky),
-                Triple(Activity.TRAIL, R.string.act_trail to R.string.act_trail_body, c.mint),
-                Triple(Activity.FIREFLY, R.string.act_firefly to R.string.act_firefly_body, Color(0xFF2E3F66)),
-                Triple(Activity.PURR, R.string.act_purr to R.string.act_purr_body, c.blush),
+                Triple(Activity.FISHING, R.string.act_fishing to stringResource(R.string.act_fishing_body), c.sky),
+                Triple(Activity.TRAIL, R.string.act_trail to stringResource(R.string.act_trail_body, ActivitiesViewModel.TRAIL_REWARD), c.mint),
+                Triple(Activity.FIREFLY, R.string.act_firefly to stringResource(R.string.act_firefly_body, 45, EconomyConfig.FIREFLY_DAILY_GOLD_CAP), Color(0xFF2E3F66)),
+                Triple(Activity.PURR, R.string.act_purr to stringResource(R.string.act_purr_body), c.blush),
             )
             cards.forEachIndexed { i, (act, txt, col) ->
                 val cost = when (act) {
                     Activity.FISHING -> stringResource(R.string.act_cost_token)
-                    Activity.TRAIL -> if (s.puzzleSolvedToday) "✓" else stringResource(R.string.act_daily)
+                    Activity.TRAIL -> if (s.puzzleSolvedToday) "✓" else stringResource(R.string.act_daily, ActivitiesViewModel.TRAIL_REWARD)
                     else -> stringResource(R.string.act_free)
                 }
                 StickerSurface(
@@ -107,27 +124,49 @@ fun ActivitiesScreen(onBack: () -> Unit, onOpen: (Activity) -> Unit, viewModel: 
                         }
                         Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp)) {
                             Text(stringResource(txt.first), style = MaterialTheme.typography.titleLarge, color = c.ink)
-                            Text(stringResource(txt.second), style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
+                            Text(txt.second, style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
                         }
                     }
                 }
             }
         }
     }
+
+    if (showTokenInfo) {
+        KittieDialog(
+            title = stringResource(R.string.tokens_explain_title),
+            onDismiss = { showTokenInfo = false }
+        ) {
+            Text(stringResource(R.string.tokens_explain_body), style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KittieButton(stringResource(R.string.ui_ok), { showTokenInfo = false }, Modifier.weight(1f), color = c.card, size = ButtonSize.Medium)
+                KittieButton(stringResource(R.string.tokens_go_walk), { showTokenInfo = false; onOpenWalk() }, Modifier.weight(1f), size = ButtonSize.Medium)
+            }
+        }
+    }
 }
 
 @Composable
-fun TokenPill(tokens: Int, modifier: Modifier = Modifier) {
+fun TokenPill(tokens: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val c = Kittie.colors
-    StickerSurface(modifier.height(40.dp), color = c.card, corner = 20.dp, elevation = 3.dp,
-        contentPadding = PaddingValues(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+    val desc = stringResource(R.string.tokens_label) + ": " + tokens
+    StickerSurface(
+        modifier = modifier.height(44.dp).semantics(mergeDescendants = true) { contentDescription = desc },
+        color = c.card,
+        corner = 22.dp,
+        elevation = 3.dp,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Canvas(Modifier.size(20.dp)) {
                 drawCircle(c.teal); drawCircle(c.line, style = Stroke(1.6.dp.toPx()))
                 drawPaw(center, size.width * 0.66f, contentOn(c.teal))
             }
             Spacer(Modifier.width(6.dp))
-            com.mert.paticat.ui.designsystem.RollingNumber(tokens, MaterialTheme.typography.titleMedium, c.ink)
+            RollingNumber(tokens, MaterialTheme.typography.titleMedium, c.ink)
         }
     }
 }

@@ -54,7 +54,7 @@ class WalkEngineTest {
 
     @Test
     fun `steps are ignored while paused`() {
-        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, weightKg = 70f, nowMs = 0L)
+        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, nowMs = 0L)
         walk.pause(nowMs = 1_000L)
 
         assertFalse(walk.addSteps(50, nowMs = 2_000L))
@@ -64,7 +64,7 @@ class WalkEngineTest {
 
     @Test
     fun `paused time is not counted as walking time`() {
-        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, weightKg = 70f, nowMs = 0L)
+        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, nowMs = 0L)
         walk.tick(nowMs = 5_000L)
         walk.tick(nowMs = 10_000L)
         walk.pause(nowMs = 10_000L)
@@ -77,7 +77,7 @@ class WalkEngineTest {
 
     @Test
     fun `a delayed tick counts at most the maximum gap`() {
-        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, weightKg = 70f, nowMs = 0L)
+        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, nowMs = 0L)
         walk.tick(nowMs = 60_000L)
 
         assertEquals(WalkTempo.MAX_TICK_GAP_MS, walk.counters.activeMs)
@@ -85,7 +85,7 @@ class WalkEngineTest {
 
     @Test
     fun `steady fast walking accumulates fast time and coins`() {
-        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, weightKg = 70f, nowMs = 0L)
+        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, nowMs = 0L)
         // One step every 400 ms, which is 150 steps per minute, for 60 seconds
         for (i in 1..150) {
             walk.addSteps(1, nowMs = i * 400L)
@@ -99,18 +99,18 @@ class WalkEngineTest {
 
     @Test
     fun `goal is met only once the active time reaches the target`() {
-        val short = WalkEngine(startTimeMs = 0L, targetMin = 1, weightKg = 70f, nowMs = 0L)
+        val short = WalkEngine(startTimeMs = 0L, targetMin = 1, nowMs = 0L)
         for (s in 1..30) short.tick(nowMs = s * 1_000L)
         assertFalse(short.summary(nowMs = 30_000L).goalMet)
 
-        val full = WalkEngine(startTimeMs = 0L, targetMin = 1, weightKg = 70f, nowMs = 0L)
+        val full = WalkEngine(startTimeMs = 0L, targetMin = 1, nowMs = 0L)
         for (s in 1..60) full.tick(nowMs = s * 1_000L)
         assertTrue(full.summary(nowMs = 60_000L).goalMet)
     }
 
     @Test
     fun `summary pays tokens for a walk of at least 500 steps`() {
-        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, weightKg = 70f, nowMs = 0L)
+        val walk = WalkEngine(startTimeMs = 0L, targetMin = null, nowMs = 0L)
         walk.addSteps(500, nowMs = 1_000L)
         val summary = walk.summary(nowMs = 1_000L)
 
@@ -121,7 +121,7 @@ class WalkEngineTest {
 
     @Test
     fun `encoded walk restores its counters and starts paused`() {
-        val walk = WalkEngine(startTimeMs = 1_000L, targetMin = 20, weightKg = 72.5f, nowMs = 1_000L)
+        val walk = WalkEngine(startTimeMs = 1_000L, targetMin = 20, nowMs = 1_000L)
         for (i in 1..30) {
             walk.addSteps(1, nowMs = 1_000L + i * 400L)
         }
@@ -131,13 +131,22 @@ class WalkEngineTest {
         assertEquals(walk.counters, restored.counters)
         assertEquals(1_000L, restored.startTimeMs)
         assertEquals(20, restored.targetMin)
-        assertEquals(72.5f, restored.weightKg, 0.001f)
+        assertTrue(restored.paused)
+    }
+
+    @Test
+    fun `legacy v1 snapshot with body weight still restores`() {
+        val restored = WalkEngine.decode("v1,1000,20,72.5,60000,30000,0,120,12,4", nowMs = 99_000L)!!
+
+        assertEquals(1_000L, restored.startTimeMs)
+        assertEquals(20, restored.targetMin)
+        assertEquals(WalkCounters(activeMs = 60_000L, briskMs = 30_000L, fastMs = 0L, steps = 120, coins = 12, coinRemainder = 4L), restored.counters)
         assertTrue(restored.paused)
     }
 
     @Test
     fun `encoded free walk restores without a target`() {
-        val walk = WalkEngine(startTimeMs = 5L, targetMin = null, weightKg = 70f, nowMs = 5L)
+        val walk = WalkEngine(startTimeMs = 5L, targetMin = null, nowMs = 5L)
 
         assertNull(WalkEngine.decode(walk.encode(), nowMs = 10L)!!.targetMin)
     }

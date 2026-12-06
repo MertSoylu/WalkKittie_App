@@ -135,9 +135,9 @@ class CatRepositoryImpl @Inject constructor(
     override suspend fun setEquipped(category: CosmeticCategory, cosmeticId: String?) {
         when (category) {
             CosmeticCategory.HAT -> catDao.setEquippedHat(cosmeticId)
-            CosmeticCategory.COLLAR -> catDao.setEquippedCollar(cosmeticId)
             CosmeticCategory.SCENE -> cosmeticId?.let { catDao.setEquippedScene(it) }
         }
+        syncWidget()
     }
 
     private fun loadPetTimestamps(): List<Long> =

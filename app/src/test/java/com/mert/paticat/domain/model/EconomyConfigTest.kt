@@ -9,8 +9,6 @@ class EconomyConfigTest {
     @Test
     fun `gold economy limits are sane`() {
         assertTrue(EconomyConfig.MAX_GOLD > 0)
-        assertTrue(EconomyConfig.DAILY_GOLD_AD_LIMIT in 1..10)
-        assertTrue(EconomyConfig.GOLD_PER_AD > 0)
         assertTrue(EconomyConfig.MAX_INVENTORY_PER_ITEM > 0)
     }
 

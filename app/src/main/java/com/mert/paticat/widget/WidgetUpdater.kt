@@ -30,13 +30,15 @@ interface WidgetEntryPoint {
 }
 
 /**
- * Pushes the cat, today's steps and the step goal into every placed [CatWidget].
+ * Pushes the cat, today's steps and the step goal into every placed WalkKittie widget
+ * ([CatWidget], [RingWidget], [SceneWidget]).
  */
 object WidgetUpdater {
     private const val TAG = "WidgetUpdater"
     private const val DEFAULT_STEP_GOAL = 8000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val widgets get() = listOf(CatWidget(), RingWidget(), SceneWidget())
 
     /** Publishes [cat] (with pending decay applied) to all widgets. */
     fun updateWidget(context: Context, cat: Cat) {
@@ -74,17 +76,22 @@ object WidgetUpdater {
 
         val coat = entryPoint.userPreferencesRepository().catCoat.first()
 
-        val glanceIds = GlanceAppWidgetManager(context).getGlanceIds(CatWidget::class.java)
-        for (glanceId in glanceIds) {
-            updateAppWidgetState(context, glanceId) { prefs ->
-                prefs[WidgetKeys.CAT_NAME] = current.name
-                prefs[WidgetKeys.CAT_HUNGER] = current.hunger
-                prefs[WidgetKeys.CAT_STATE] = current.state.name
-                prefs[WidgetKeys.TODAY_STEPS] = steps
-                prefs[WidgetKeys.STEP_GOAL] = goal
-                prefs[WidgetKeys.CAT_COAT] = coat
+        val manager = GlanceAppWidgetManager(context)
+        for (widget in widgets) {
+            for (glanceId in manager.getGlanceIds(widget.javaClass)) {
+                updateAppWidgetState(context, glanceId) { prefs ->
+                    prefs[WidgetKeys.CAT_NAME] = current.name
+                    prefs[WidgetKeys.CAT_HUNGER] = current.hunger
+                    prefs[WidgetKeys.CAT_MOOD] = current.mood
+                    prefs[WidgetKeys.CAT_STATE] = current.state.name
+                    prefs[WidgetKeys.TODAY_STEPS] = steps
+                    prefs[WidgetKeys.STEP_GOAL] = goal
+                    prefs[WidgetKeys.CAT_COAT] = coat
+                    prefs[WidgetKeys.CAT_HAT] = current.equippedHatId.orEmpty()
+                    prefs[WidgetKeys.CAT_SCENE] = current.equippedSceneId
+                }
+                widget.update(context, glanceId)
             }
-            CatWidget().update(context, glanceId)
         }
     }
 }

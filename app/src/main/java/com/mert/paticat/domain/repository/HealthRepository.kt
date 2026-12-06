@@ -11,6 +11,9 @@ interface HealthRepository {
     fun getTodayStats(): Flow<DailyStats>
     fun getStatsForDate(date: LocalDate): Flow<DailyStats?>
     fun getStatsForDateRange(start: LocalDate, end: LocalDate): Flow<List<DailyStats>>
+    fun getAllStats(): Flow<List<DailyStats>>
+    fun getTotalSteps(): Flow<Long>
+    fun getActiveDayCount(): Flow<Int>
 
     suspend fun updateSteps(steps: Int)
     suspend fun updateCalories(calories: Int)

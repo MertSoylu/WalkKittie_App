@@ -23,6 +23,15 @@ interface DailyStatsDao {
     @Query("SELECT * FROM daily_stats WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
     fun getStatsInRange(startDate: String, endDate: String): Flow<List<DailyStatsEntity>>
 
+    @Query("SELECT * FROM daily_stats ORDER BY date ASC")
+    fun getAllStats(): Flow<List<DailyStatsEntity>>
+
+    @Query("SELECT COALESCE(SUM(steps), 0) FROM daily_stats")
+    fun getTotalSteps(): Flow<Long>
+
+    @Query("SELECT COUNT(*) FROM daily_stats WHERE steps > 0")
+    fun getActiveDayCount(): Flow<Int>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDailyStats(stats: DailyStatsEntity)
 

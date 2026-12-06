@@ -4,17 +4,28 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
-import dagger.hilt.android.AndroidEntryPoint
 
-class CatWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = CatWidget()
-
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray
-    ) {
-        super.onUpdate(context, appWidgetManager, appWidgetIds)
-        // Add manual update logic if needed
+/** Shared receiver behaviour: every WalkKittie widget pulls fresh data when placed or updated. */
+abstract class KittieWidgetReceiver : GlanceAppWidgetReceiver() {
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        WidgetUpdater.refreshFromStorage(context)
     }
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetUpdater.refreshFromStorage(context)
+    }
+}
+
+class CatWidgetReceiver : KittieWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = CatWidget()
+}
+
+class RingWidgetReceiver : KittieWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = RingWidget()
+}
+
+class SceneWidgetReceiver : KittieWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = SceneWidget()
 }

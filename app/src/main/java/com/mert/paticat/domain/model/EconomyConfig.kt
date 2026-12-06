@@ -9,14 +9,19 @@ object EconomyConfig {
 
     const val STEPS_PER_COIN = 150
 
-    const val DAILY_GOLD_AD_LIMIT = 3
-    const val GOLD_PER_AD = 8
+
+    const val DAILY_GOAL_GOLD_REWARD = 25
+    const val DAILY_GOAL_TOKEN_REWARD = 1
+
+    const val WELCOME_CHECKLIST_GOLD_REWARD = 25
+    const val FIREFLY_DAILY_GOLD_CAP = 30
+    const val STREAK_FREEZE_PRICE = 40
 
     object ShopPrices {
-        const val DRY_FOOD = 12
-        const val CANNED_FOOD = 30
-        const val TUNA = 48
-        const val PREMIUM_FEAST = 70
+        const val DRY_FOOD = 10
+        const val CANNED_FOOD = 20
+        const val TUNA = 32
+        const val PREMIUM_FEAST = 45
     }
 }
 
@@ -26,12 +31,16 @@ object EconomyConfig {
 enum class EconomySource {
     STEP_REWARD,
     STEP_RECONCILIATION,
+    DAILY_GOAL_REWARD,
+    /** Legacy: rewarded ads were removed; kept so old ledger rows still parse. */
     AD_REWARD,
     SHOP_PURCHASE,
     WALK_SESSION,
     ACTIVITY_REWARD,
     COSMETIC_PURCHASE,
     FISH_SALE,
+    MILESTONE_REWARD,
+    STREAK_FREEZE_PURCHASE,
     UNKNOWN;
 
     companion object {

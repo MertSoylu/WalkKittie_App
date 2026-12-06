@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.spring
 import com.mert.paticat.R
@@ -67,6 +70,11 @@ import com.mert.paticat.ui.screens.history.HistoryScreen
 import com.mert.paticat.ui.screens.today.TodayScreen
 import com.mert.paticat.ui.theme.Kittie
 import com.mert.paticat.ui.theme.Motion
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.drawscope.rotate
+import com.mert.paticat.ui.designsystem.drawPaw
+import com.mert.paticat.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -85,10 +93,23 @@ private val Tabs = listOf(
 val BottomBarSpace = 112.dp
 
 @Composable
-fun MainPagerScreen(onOpenSettings: () -> Unit, onOpenWalk: () -> Unit = {}, onOpenActivities: () -> Unit = {}) {
+fun MainPagerScreen(
+    onOpenSettings: () -> Unit,
+    onOpenWalk: () -> Unit = {},
+    onOpenActivities: () -> Unit = {},
+    requestedTab: Int = -1,
+    onConsumeRequestedTab: () -> Unit = {}
+) {
     val pager = rememberPagerState { Tabs.size }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+
+    LaunchedEffect(requestedTab) {
+        if (requestedTab in Tabs.indices) {
+            pager.animateScrollToPage(requestedTab, animationSpec = spring(0.82f, 300f))
+            onConsumeRequestedTab()
+        }
+    }
 
     LaunchedEffect(pager) {
         snapshotFlow { pager.settledPage }.distinctUntilChanged().collect {
@@ -124,7 +145,7 @@ fun MainPagerScreen(onOpenSettings: () -> Unit, onOpenWalk: () -> Unit = {}, onO
                         onOpenCat = { scope.launch { pager.animateScrollToPage(1, animationSpec = spring(0.82f, 300f)) } }
                     )
                     1 -> CatScreen(onOpenActivities = onOpenActivities)
-                    else -> HistoryScreen()
+                    else -> HistoryScreen(onOpenWalk = onOpenWalk)
                 }
             }
         }
@@ -173,6 +194,21 @@ fun MainPagerScreen(onOpenSettings: () -> Unit, onOpenWalk: () -> Unit = {}, onO
 private fun KittieTabBar(pager: PagerState, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val c = Kittie.colors
     val shape = RoundedCornerShape(32.dp)
+    val reduced = LocalReducedMotion.current
+    // Paw-print trail: when the tab changes, little prints appear one by one between the old
+    // and new tab — as if the cat trotted over — then fade.
+    var trailFrom by remember { mutableIntStateOf(pager.settledPage) }
+    var trailTo by remember { mutableIntStateOf(pager.settledPage) }
+    val trail = remember { Animatable(1f) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.settledPage }.distinctUntilChanged().collect { target ->
+            if (reduced || target == trailTo) return@collect
+            trailFrom = trailTo
+            trailTo = target
+            trail.snapTo(0f)
+            trail.animateTo(1f, tween(1400, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -182,6 +218,25 @@ private fun KittieTabBar(pager: PagerState, onSelect: (Int) -> Unit, modifier: M
             }
             .clip(shape)
             .background(c.card)
+            .drawBehind {
+                val k = trail.value
+                if (k >= 1f || trailFrom == trailTo) return@drawBehind
+                val seg = size.width / Tabs.size
+                val x0 = seg * (trailFrom + 0.5f)
+                val x1 = seg * (trailTo + 0.5f)
+                val dir = if (x1 > x0) 1f else -1f
+                val count = 3 * kotlin.math.abs(trailTo - trailFrom) + 1
+                for (i in 0 until count) {
+                    val f = (i + 0.5f) / count
+                    val appear = f * 0.45f
+                    val local = ((k - appear) / 0.55f)
+                    if (local <= 0f) continue
+                    val a = (1f - local).coerceIn(0f, 1f) * (local * 6f).coerceAtMost(1f)
+                    val x = x0 + (x1 - x0) * f
+                    val y = size.height / 2f + (if (i % 2 == 0) -7f else 7f) * density
+                    rotate(90f * dir, Offset(x, y)) { drawPaw(Offset(x, y), 10.dp.toPx(), c.inkFaint.copy(alpha = 0.55f * a)) }
+                }
+            }
             .border(2.dp, c.line, shape)
             .padding(6.dp)
     ) {
@@ -215,8 +270,9 @@ private fun KittieTabBar(pager: PagerState, onSelect: (Int) -> Unit, modifier: M
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .semantics { this.selected = selected }
                         .squishable(interaction, 0.9f)
-                        .clickable(interaction, null) { onSelect(i) },
+                        .clickable(interaction, null, role = Role.Tab) { onSelect(i) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
                 ) {

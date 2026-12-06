@@ -40,6 +40,14 @@ class StepCounterManager @Inject constructor(
     private val _liveSteps = MutableStateFlow(0)
     val liveSteps: StateFlow<Int> = _liveSteps.asStateFlow()
 
+    private val _appVisible = MutableStateFlow(false)
+    /** True while the app is on screen; the service then reports steps live instead of in batches. */
+    val appVisible: StateFlow<Boolean> = _appVisible.asStateFlow()
+
+    fun setAppVisible(visible: Boolean) {
+        _appVisible.value = visible
+    }
+
     suspend fun isEnabled(): Boolean = enabled.first()
 
     fun updateLiveSteps(steps: Int) {
@@ -77,6 +85,13 @@ class StepCounterManager @Inject constructor(
             StepWatchdogWorker.cancel(context)
             _liveSteps.value = 0
         }
+    }
+
+    /** Stops the service and zeroes live steps without touching persisted defaults (used on full reset). */
+    fun resetForDataWipe() {
+        StepCounterService.stopService(context)
+        StepWatchdogWorker.cancel(context)
+        _liveSteps.value = 0
     }
 
     /** Re-arms tracking on app start if the user left it enabled. */

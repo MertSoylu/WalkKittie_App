@@ -13,7 +13,6 @@ data class Cat(
     val lastInteractionTime: Long = System.currentTimeMillis(),
     val playTokens: Int = 3,                 // Activity tokens (fishing, puzzle, ...)
     val equippedHatId: String? = null,       // Cosmetic id in the hat slot
-    val equippedCollarId: String? = null,    // Cosmetic id in the collar slot
     val equippedSceneId: String = "scene_cushion"
 ) {
     val state: CatState
@@ -25,17 +24,24 @@ data class Cat(
         }
 
     /**
-     * Returns this cat with decay applied for every whole hour elapsed since [lastUpdated].
+     * Returns this cat with decay applied hour-by-hour for every whole hour elapsed since [lastUpdated].
      * Pure function: nothing is persisted. [lastUpdated] of the result advances only by the
      * whole hours consumed, so partial hours are not lost.
      */
     fun decayedAt(now: Long): Cat {
         val hours = wholeHoursBetween(lastUpdated, now)
         if (hours <= 0L) return this
-        val moodLossPerHour = if (hunger < HUNGRY_THRESHOLD) MOOD_LOSS_PER_HOUR_HUNGRY else MOOD_LOSS_PER_HOUR
+        var h = hunger
+        var m = mood
+        val steps = hours.coerceAtMost(MAX_DECAY_SIM_HOURS).toInt()
+        repeat(steps) {
+            val moodLoss = if (h < HUNGRY_THRESHOLD) MOOD_LOSS_PER_HOUR_HUNGRY else MOOD_LOSS_PER_HOUR
+            h = (h - HUNGER_LOSS_PER_HOUR).coerceAtLeast(0)
+            m = (m - moodLoss).coerceAtLeast(0)
+        }
         return copy(
-            hunger = (hunger - hours * HUNGER_LOSS_PER_HOUR).coerceIn(0L, 100L).toInt(),
-            mood = (mood - hours * moodLossPerHour).coerceIn(0L, 100L).toInt(),
+            hunger = h,
+            mood = m,
             lastUpdated = lastUpdated + hours * HOUR_MS
         )
     }
@@ -45,11 +51,12 @@ data class Cat(
         const val SAD_THRESHOLD = 35
         const val EXCITED_THRESHOLD = 80
 
-        const val HUNGER_LOSS_PER_HOUR = 8
+        const val HUNGER_LOSS_PER_HOUR = 3
         const val MOOD_LOSS_PER_HOUR = 1
         const val MOOD_LOSS_PER_HOUR_HUNGRY = 3
 
         private const val HOUR_MS = 3_600_000L
+        private const val MAX_DECAY_SIM_HOURS = 168L
 
         /** Number of complete hours between [from] and [to]; 0 if [to] is not after [from]. */
         fun wholeHoursBetween(from: Long, to: Long): Long =

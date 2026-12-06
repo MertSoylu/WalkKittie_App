@@ -2,40 +2,41 @@
 <resources>
     <string name="app_name">WalkKittie</string>
 
-    <string name="shop_item_dry_food">Kuru Mama</string>
-    <string name="shop_item_canned_food">Konserve</string>
-    <string name="shop_item_tuna">Ton Balığı</string>
-    <string name="shop_item_premium_feast">Premium Ziyafet</string>
+    <string name="shop_item_dry_food">Kuru mama</string>
+    <string name="shop_item_canned_food">Konserve mama</string>
+    <string name="shop_item_tuna">Ton balığı</string>
+    <string name="shop_item_premium_feast">Özel ziyafet</string>
 
     <!-- Notifications -->
     <string name="notif_channel_steps_name">WalkKittie Adım Sayar</string>
-    <string name="notif_steps_content">%1$d adım • %2$d kcal</string>
-    <string name="notif_channel_goals_name">Hedefler</string>
-    <string name="notif_channel_goals_desc">Günlük hedefe ulaşıldığında bildirim gönderir</string>
-    <string name="notif_goal_achieved_title">🎉 HEDEF TAMAMLANDI!</string>
-    <string name="notif_goal_achieved_text">Günlük adım hedefine ulaştın! Kedin çok mutlu! 😺</string>
+    <string name="notif_steps_content">%1$s / %2$s adım</string>
+    <string name="notif_channel_goals_name">Günlük hedefler ve seri</string>
+    <string name="notif_channel_goals_desc">Adım hedefi tamamlandığında veya seri risk altındayken nazik hatırlatmalar</string>
+    <string name="notif_goal_achieved_title">%1$s çok mutlu!</string>
+    <string name="notif_goal_achieved_text">Günlük adım hedefine ulaştın. +%1$d altın ve +1 pati jetonu hesabında!</string>
 
-    <string name="notif_channel_cat_status_name">Kedi Durumu</string>
-    <string name="notif_channel_cat_status_desc">Kedi açlık ve uyanma bildirimleri</string>
-    <string name="notif_cat_hungry_title">Acıktım! 😿</string>
-    <string name="notif_cat_hungry_text">Karnım çok aç, lütfen beni besle!</string>
-    <string name="notif_cat_woke_up_title">Günaydın! ☀️</string>
-    <string name="notif_cat_woke_up_text">Ben uyandım, hadi oynayalım! ⚡</string>
+    <string name="notif_channel_cat_status_name">Kedi bakımı</string>
+    <string name="notif_channel_cat_status_desc">Kedin acıktığında nazik hatırlatmalar</string>
+    <string name="notif_cat_hungry_title">%1$s mama bekliyor</string>
+    <string name="notif_cat_hungry_text">%1$s mama kabının başında seni gözlüyor.</string>
+    <string name="notif_streak_risk_title">%1$d günlük serini koru</string>
+    <string name="notif_streak_risk_text">%1$s ile bugünkü hedefe sadece %2$s adım kaldı.</string>
 
-    <!-- Hardcoded string fixes -->
-    <string name="notif_water_channel_name">Su Hatırlatıcı</string>
-    <string name="notif_water_channel_desc">Günlük su içme hatırlatmaları</string>
-    <string name="notif_water_app_title">WalkKittie 🐱</string>
+    <!-- Walk notification actions -->
+    <string name="notif_walk_pause">Duraklat</string>
+    <string name="notif_walk_resume">Devam et</string>
+    <string name="notif_walk_finish">Bitir</string>
 
     <!-- In-App Update -->
-    <string name="update_downloaded">Güncelleme indirildi!</string>
+    <string name="update_downloaded">Yeni sürüm hazır!</string>
     <string name="update_install">Yükle</string>
 
     <!-- Home screen widget -->
-    <string name="widget_mood_happy">Mutlu</string>
+    <string name="widget_description">Kedini ve günlük adım ilerlemeni ana ekranında gör.</string>
+    <string name="widget_mood_happy">Keyfi yerinde</string>
     <string name="widget_mood_excited">Coşkulu</string>
-    <string name="widget_mood_hungry">Aç</string>
-    <string name="widget_mood_sad">Üzgün</string>
-    <string name="widget_steps_format">%1$d / %2$d adım</string>
-    <string name="widget_fullness_format">Tokluk %1$d%%</string>
+    <string name="widget_mood_hungry">Acıkmış</string>
+    <string name="widget_mood_sad">Biraz küskün</string>
+    <string name="widget_steps_format">%1$s / %2$s adım</string>
+    <string name="widget_fullness_format">Tokluk %%%1$d</string>
 </resources>

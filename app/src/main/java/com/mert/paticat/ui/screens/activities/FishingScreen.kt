@@ -1,5 +1,6 @@
 package com.mert.paticat.ui.screens.activities
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -10,11 +11,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -33,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.MaterialTheme
@@ -47,21 +52,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,10 +75,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mert.paticat.R
 import com.mert.paticat.domain.model.CatState
+import com.mert.paticat.domain.model.FishCatalog
+import com.mert.paticat.domain.model.FishSpecies
 import com.mert.paticat.ui.designsystem.ButtonSize
 import com.mert.paticat.ui.designsystem.CoinPill
 import com.mert.paticat.ui.designsystem.ConfettiBurst
 import com.mert.paticat.ui.designsystem.KittieButton
+import com.mert.paticat.ui.designsystem.KittieDialog
 import com.mert.paticat.ui.designsystem.KittieIconButton
 import com.mert.paticat.ui.designsystem.KittieMeter
 import com.mert.paticat.ui.designsystem.KittieTag
@@ -80,6 +89,7 @@ import com.mert.paticat.ui.designsystem.LivingCat
 import com.mert.paticat.ui.designsystem.StickerSurface
 import com.mert.paticat.ui.theme.Kittie
 import com.mert.paticat.ui.theme.Motion
+import com.mert.paticat.ui.theme.contentOn
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 import kotlin.random.Random
@@ -88,8 +98,14 @@ private enum class FishPhase { IDLE, WAIT, BITE, REEL, CAUGHT, LOST }
 
 @Composable
 internal fun ActivityTopBar(onBack: () -> Unit, tokens: Int, coins: Int, dark: Boolean = false) {
+    val c = Kittie.colors
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        KittieIconButton(Icons.AutoMirrored.Rounded.ArrowBack, null, onBack)
+        KittieIconButton(
+            icon = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.ui_back),
+            onClick = onBack,
+            color = if (dark) Color(0xFF1A2B48) else c.card
+        )
         Spacer(Modifier.weight(1f))
         TokenPill(tokens)
         Spacer(Modifier.width(8.dp))
@@ -97,8 +113,6 @@ internal fun ActivityTopBar(onBack: () -> Unit, tokens: Int, coins: Int, dark: B
     }
 }
 
-/** Visual identity per species: body, belly, fin colours + silhouette stretch. */
-/** Sticker illustration of a species. */
 internal fun fishRes(id: String): Int = when (id) {
     "fish_minnow" -> R.drawable.fish_minnow
     "fish_perch" -> R.drawable.fish_perch
@@ -133,7 +147,6 @@ internal fun fishLook(id: String): FishLook = when (id) {
     else -> FishLook(Color(0xFF9FB7C6), Color(0xFFE6EEF2), Color(0xFF7792A3))
 }
 
-/** Sticker fish facing right, centred on [c], [len] long. */
 internal fun DrawScope.drawFish(c: Offset, len: Float, look: FishLook, ink: Color, silhouette: Boolean = false, wiggle: Float = 0f) {
     val l = len * look.stretch.coerceAtMost(1.4f); val h = len * 0.42f / look.stretch.coerceAtLeast(0.9f)
     if (look.glow && !silhouette) drawCircle(look.body.copy(alpha = 0.25f), l * 0.75f, c)
@@ -168,30 +181,56 @@ internal fun DrawScope.drawFish(c: Offset, len: Float, look: FishLook, ink: Colo
 }
 
 @Composable
-fun FishingScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewModel()) {
+fun FishingScreen(
+    onBack: () -> Unit,
+    onOpenWalk: () -> Unit = {},
+    viewModel: ActivitiesViewModel = hiltViewModel()
+) {
     val s by viewModel.uiState.collectAsStateWithLifecycle()
     val c = Kittie.colors
     val haptics = LocalHapticFeedback.current
     var phase by remember { mutableStateOf(FishPhase.IDLE) }
-    var fish by remember { mutableStateOf<com.mert.paticat.domain.model.FishSpecies?>(null) }
+    var fish by remember { mutableStateOf<FishSpecies?>(null) }
+    var isNewSpecies by remember { mutableStateOf(false) }
     var noTokens by remember { mutableStateOf(false) }
+    var askLeave by remember { mutableStateOf(false) }
+    var inspectedSpecies by remember { mutableStateOf<FishSpecies?>(null) }
 
-    // waiting → bite after a random pause; bite window 1.3 s before it escapes
+    val inActiveCast = phase == FishPhase.WAIT || phase == FishPhase.BITE || phase == FishPhase.REEL
+    val handleBack = {
+        if (inActiveCast) askLeave = true else onBack()
+    }
+    BackHandler(enabled = inActiveCast) { askLeave = true }
+
+    // waiting -> bite after a random pause; bite window 1.6 s before it escapes
     LaunchedEffect(phase) {
         when (phase) {
-            FishPhase.WAIT -> { delay(Random.nextLong(1600, 4200)); haptics.performHapticFeedback(HapticFeedbackType.LongPress); phase = FishPhase.BITE }
-            FishPhase.BITE -> { delay(1300); if (phase == FishPhase.BITE) phase = FishPhase.LOST }
-            FishPhase.LOST -> { delay(1600); phase = FishPhase.IDLE }
+            FishPhase.WAIT -> {
+                delay(Random.nextLong(1500, 3800))
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                phase = FishPhase.BITE
+            }
+            FishPhase.BITE -> {
+                delay(1600)
+                if (phase == FishPhase.BITE) phase = FishPhase.LOST
+            }
+            FishPhase.LOST -> {
+                delay(1500)
+                phase = FishPhase.IDLE
+            }
             else -> Unit
         }
     }
 
     Box(Modifier.fillMaxSize()) {
-        LakeBackdrop(phase)
+        LakeBackdrop(phase, s.equippedHatId)
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp)) {
-            ActivityTopBar(onBack, s.tokens, s.coins)
+            ActivityTopBar(handleBack, s.tokens, s.coins)
             Spacer(Modifier.height(10.dp))
-            FishLog(s.fishLog)
+            FishLog(
+                log = s.fishLog,
+                onInspect = { species -> inspectedSpecies = species }
+            )
             Spacer(Modifier.weight(1f))
 
             AnimatedContent(
@@ -201,36 +240,156 @@ fun FishingScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewM
             ) { p ->
                 when (p) {
                     FishPhase.IDLE -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                        if (noTokens) {
-                            KittieTag(stringResource(R.string.act_no_tokens), color = c.blush)
-                            Spacer(Modifier.height(10.dp))
+                        if (noTokens || s.tokens == 0) {
+                            StickerSurface(
+                                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                                color = c.butter,
+                                contentPadding = PaddingValues(14.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        stringResource(R.string.act_no_tokens),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = contentOn(c.butter),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    KittieButton(
+                                        stringResource(R.string.tokens_go_walk),
+                                        onClick = onOpenWalk,
+                                        color = c.card,
+                                        size = ButtonSize.Small
+                                    )
+                                }
+                            }
                         }
                         KittieButton(
                             stringResource(R.string.fish_cast) + " · " + stringResource(R.string.act_cost_token),
                             onClick = {
-                                if (viewModel.spendToken()) { noTokens = false; fish = viewModel.rollFish(); phase = FishPhase.WAIT }
-                                else { noTokens = true; haptics.performHapticFeedback(HapticFeedbackType.Reject) }
+                                if (viewModel.spendToken()) {
+                                    noTokens = false
+                                    val rolled = viewModel.rollFish()
+                                    fish = rolled
+                                    isNewSpecies = rolled.id !in s.fishLog
+                                    phase = FishPhase.WAIT
+                                } else {
+                                    noTokens = true
+                                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                    viewModel.playSoftReject()
+                                }
                             },
+                            enabled = s.tokens > 0,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
                     FishPhase.WAIT -> Bubble(stringResource(R.string.fish_wait))
-                    FishPhase.BITE -> KittieButton(stringResource(R.string.fish_bite), { phase = FishPhase.REEL }, Modifier.fillMaxWidth(), color = c.blush)
+                    FishPhase.BITE -> StickerSurface(
+                        modifier = Modifier.fillMaxWidth().height(60.dp).pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown()
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                phase = FishPhase.REEL
+                            }
+                        },
+                        color = c.blush,
+                        corner = 20.dp,
+                        elevation = 5.dp,
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            stringResource(R.string.fish_bite),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = contentOn(c.blush)
+                        )
+                    }
                     FishPhase.REEL -> fish?.let { f ->
-                        ReelGame(rarity = f.rarity, onWin = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress); phase = FishPhase.CAUGHT
-                        }, onLose = { phase = FishPhase.LOST })
+                        ReelGame(
+                            fishId = f.id,
+                            rarity = f.rarity,
+                            onWin = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                // Persist catch immediately so Sell/Feed never fail and crash/back cannot lose it!
+                                viewModel.recordCatch(f.id)
+                                phase = FishPhase.CAUGHT
+                            },
+                            onLose = {
+                                viewModel.playSoftReject()
+                                phase = FishPhase.LOST
+                            }
+                        )
                     }
                     FishPhase.CAUGHT -> fish?.let { f ->
-                        CatchCard(f, onKeep = { viewModel.keepFish(f.id); phase = FishPhase.IDLE },
+                        CatchCard(
+                            f = f,
+                            isNew = isNewSpecies,
+                            catFull = s.hunger >= 100,
+                            onKeep = { phase = FishPhase.IDLE },
                             onSell = { viewModel.sellFish(f.id); phase = FishPhase.IDLE },
-                            onFeed = { viewModel.feedFish(f.id); phase = FishPhase.IDLE })
+                            onFeed = { viewModel.feedFish(f.id); phase = FishPhase.IDLE }
+                        )
                     }
                     FishPhase.LOST -> Bubble(stringResource(R.string.fish_lost))
                 }
             }
         }
         if (phase == FishPhase.CAUGHT) ConfettiBurst(trigger = fish, origin = Offset(0.5f, 0.55f))
+    }
+
+    if (askLeave) {
+        KittieDialog(
+            title = stringResource(R.string.fish_leave_title),
+            onDismiss = { askLeave = false }
+        ) {
+            Text(stringResource(R.string.fish_leave_body), style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                KittieButton(stringResource(R.string.ui_cancel), { askLeave = false }, Modifier.weight(1f), color = c.card, size = ButtonSize.Medium)
+                KittieButton(stringResource(R.string.ui_confirm), { askLeave = false; onBack() }, Modifier.weight(1f), color = c.blush, size = ButtonSize.Medium)
+            }
+        }
+    }
+
+    inspectedSpecies?.let { sp ->
+        val held = s.fishLog[sp.id] ?: 0
+        val catFull = s.hunger >= 100
+        KittieDialog(
+            title = stringResource(sp.nameResId),
+            onDismiss = { inspectedSpecies = null }
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                val rarityColor = when (sp.rarity) { 3 -> c.butter; 2 -> c.sky; else -> c.paperDeep }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KittieTag(stringResource(when (sp.rarity) { 3 -> R.string.fish_rarity_3; 2 -> R.string.fish_rarity_2; else -> R.string.fish_rarity_1 }), color = rarityColor)
+                    KittieTag(stringResource(R.string.fish_held_count, held), color = c.card)
+                }
+                Image(
+                    painterResource(fishRes(sp.id)),
+                    contentDescription = stringResource(sp.nameResId),
+                    modifier = Modifier.size(150.dp, 96.dp).padding(vertical = 8.dp)
+                )
+                if (held > 0) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        KittieButton(
+                            stringResource(R.string.fish_sell, sp.coinValue),
+                            onClick = { viewModel.sellFish(sp.id); if (held <= 1) inspectedSpecies = null },
+                            modifier = Modifier.weight(1f),
+                            color = c.butter,
+                            size = ButtonSize.Medium
+                        )
+                        KittieButton(
+                            if (catFull) stringResource(R.string.fish_cat_full) else stringResource(R.string.fish_feed, sp.hunger),
+                            onClick = { viewModel.feedFish(sp.id); if (held <= 1) inspectedSpecies = null },
+                            enabled = !catFull,
+                            modifier = Modifier.weight(1f),
+                            color = c.tangerine,
+                            size = ButtonSize.Medium
+                        )
+                    }
+                } else {
+                    KittieButton(stringResource(R.string.ui_ok), { inspectedSpecies = null }, Modifier.fillMaxWidth(), color = c.card, size = ButtonSize.Medium)
+                }
+            }
+        }
     }
 }
 
@@ -242,9 +401,8 @@ private fun Bubble(text: String) {
     }
 }
 
-/** The lake itself: sky, drifting water lines, a dock with the cat, line + bobber that react to [phase]. */
 @Composable
-private fun LakeBackdrop(phase: FishPhase) {
+private fun LakeBackdrop(phase: FishPhase, hatId: String?) {
     val c = Kittie.colors
     val t = rememberInfiniteTransition(label = "lake")
     val loop by t.animateFloat(0f, 1f, infiniteRepeatable(tween(5000, easing = LinearEasing)), label = "l")
@@ -263,7 +421,6 @@ private fun LakeBackdrop(phase: FishPhase) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height; val shore = h * 0.42f
             drawRect(Brush.verticalGradient(listOf(Color(0xFFBFE3E8), Color(0xFFE9F4EC)), endY = shore))
-            // tree line
             for (i in 0..9) drawCircle(Color(0xFF7FB58B), w * 0.09f, Offset(w * i / 9f, shore - w * 0.02f))
             drawRect(Brush.verticalGradient(listOf(Color(0xFF6FB3C4), Color(0xFF3F8AA0)), startY = shore), Offset(0f, shore), Size(w, h - shore))
             for (i in 0 until 9) {
@@ -272,13 +429,11 @@ private fun LakeBackdrop(phase: FishPhase) {
                 val x = (i * 37 % 100) / 100f * w * 0.75f
                 drawLine(Color.White.copy(alpha = 0.35f), Offset(x + o, y), Offset(x + o + w * 0.22f, y), 2.dp.toPx(), StrokeCap.Round)
             }
-            // dock
             val dockTop = h * 0.74f
             drawRect(Color(0xFFB07A4E), Offset(0f, dockTop), Size(w * 0.55f, h * 0.05f))
             for (k in 1..5) drawLine(Color(0xFF8A5A3B), Offset(w * 0.55f * k / 6f, dockTop), Offset(w * 0.55f * k / 6f, dockTop + h * 0.05f), 2.dp.toPx())
             drawRect(c.line, Offset(0f, dockTop), Size(w * 0.55f, h * 0.05f), style = Stroke(2.dp.toPx()))
             for (k in 1..3) drawRect(Color(0xFF8A5A3B), Offset(w * 0.14f * k, dockTop + h * 0.05f), Size(8.dp.toPx(), h * 0.2f))
-            // rod + line + bobber
             val rodTip = Offset(w * 0.52f, dockTop - h * 0.22f)
             drawLine(Color(0xFF8A5A3B), Offset(w * 0.27f, dockTop - h * 0.05f), rodTip, 4.dp.toPx(), StrokeCap.Round)
             drawCircle(c.line, 5.dp.toPx(), Offset(w * 0.3f, dockTop - h * 0.065f))
@@ -305,7 +460,11 @@ private fun LakeBackdrop(phase: FishPhase) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(0.745f), contentAlignment = Alignment.BottomStart) {
             LivingCat(
                 state = if (phase == FishPhase.CAUGHT) CatState.EXCITED else if (phase == FishPhase.LOST) CatState.SAD else CatState.HAPPY,
-                hunger = 80, size = 130.dp, hearts = false, showShadow = false,
+                hunger = 80,
+                size = 130.dp,
+                hearts = false,
+                showShadow = false,
+                hatId = hatId,
                 bumpKey = if (phase == FishPhase.CAUGHT) 1L else 0L,
                 modifier = Modifier.padding(start = 20.dp)
             )
@@ -313,27 +472,53 @@ private fun LakeBackdrop(phase: FishPhase) {
     }
 }
 
-
-/** Twelve slots, silhouettes until caught. */
+/** Twelve slots: silhouettes until discovered (stays discovered even after selling/feeding). Tappable to inspect/sell/feed! */
 @Composable
-private fun FishLog(log: Map<String, Int>) {
+private fun FishLog(log: Map<String, Int>, onInspect: (FishSpecies) -> Unit) {
     val c = Kittie.colors
-    val ids = listOf("fish_minnow", "fish_perch", "fish_carp", "fish_trout", "fish_bream", "fish_pike",
-        "fish_catfish", "fish_salmon", "fish_koi", "fish_eel", "fish_golden_carp", "fish_moon_fish")
-    StickerSurface(Modifier.fillMaxWidth(), color = c.card.copy(alpha = 0.92f), corner = 20.dp, elevation = 3.dp,
-        contentPadding = PaddingValues(12.dp)) {
+    val species = FishCatalog.ALL
+    val discoveredCount = species.count { it.id in log }
+    StickerSurface(
+        Modifier.fillMaxWidth(),
+        color = c.card.copy(alpha = 0.94f),
+        corner = 20.dp,
+        elevation = 3.dp,
+        contentPadding = PaddingValues(12.dp)
+    ) {
         Column {
-            Text(stringResource(R.string.fish_log, ids.count { (log[it] ?: 0) > 0 }), style = MaterialTheme.typography.labelMedium, color = c.inkSoft)
+            Text(stringResource(R.string.fish_log, discoveredCount), style = MaterialTheme.typography.labelMedium, color = c.inkSoft)
             Spacer(Modifier.height(6.dp))
-            ids.chunked(6).forEach { row ->
+            species.chunked(6).forEach { row ->
                 Row(Modifier.fillMaxWidth()) {
-                    row.forEach { id ->
-                        val caught = (log[id] ?: 0) > 0
-                        androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(fishRes(id)), contentDescription = null,
-                            colorFilter = if (caught) null else androidx.compose.ui.graphics.ColorFilter.tint(c.ink.copy(alpha = 0.22f)),
-                            modifier = Modifier.weight(1f).height(34.dp).padding(horizontal = 3.dp, vertical = 2.dp)
-                        )
+                    row.forEach { sp ->
+                        val discovered = sp.id in log
+                        val held = log[sp.id] ?: 0
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(42.dp)
+                                .clickable(enabled = discovered) { onInspect(sp) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painterResource(fishRes(sp.id)),
+                                contentDescription = if (discovered) stringResource(sp.nameResId) else null,
+                                colorFilter = if (discovered) null else ColorFilter.tint(c.ink.copy(alpha = 0.22f)),
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 4.dp)
+                            )
+                            if (held > 0) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .clip(CircleShape)
+                                        .background(c.butter)
+                                        .border(1.dp, c.line, CircleShape)
+                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                ) {
+                                    Text("$held", style = MaterialTheme.typography.labelSmall, color = contentOn(c.butter))
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -341,30 +526,28 @@ private fun FishLog(log: Map<String, Int>) {
     }
 }
 
-/**
- * Reel: hold to lift the catch-zone, release to let it sink. The fish darts unpredictably (faster when rarer).
- * Progress fills while the fish is inside the zone; win at 100 %, lose at 0.
- */
 @Composable
-private fun ReelGame(rarity: Int, onWin: () -> Unit, onLose: () -> Unit) {
+private fun ReelGame(fishId: String, rarity: Int, onWin: () -> Unit, onLose: () -> Unit) {
     val c = Kittie.colors
     val haptics = LocalHapticFeedback.current
     var holding by remember { mutableStateOf(false) }
-    var zone by remember { mutableFloatStateOf(0.3f) }   // bottom of zone 0..1
+    var zone by remember { mutableFloatStateOf(0.35f) }
     var zoneVel by remember { mutableFloatStateOf(0f) }
     var fishY by remember { mutableFloatStateOf(0.5f) }
     var fishTarget by remember { mutableFloatStateOf(0.5f) }
     var progress by remember { mutableFloatStateOf(0.45f) }
-    val zoneH = 0.28f - rarity * 0.03f
-    val restless = 0.5f + rarity * 0.45f
+    val zoneH = 0.30f - rarity * 0.03f
+    val restless = 0.5f + rarity * 0.42f
+    val look = remember(fishId) { fishLook(fishId) }
 
     LaunchedEffect(Unit) {
-        var last = 0L; var nextTurn = 0f
+        var last = 0L; var nextTurn = 0f; var grace = 0.45f
         while (true) {
             val done = withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f)
                 last = now
-                zoneVel += (if (holding) 2.6f else -2.2f) * dt
+                grace = (grace - dt).coerceAtLeast(0f)
+                zoneVel += (if (holding) 2.6f else -2.1f) * dt
                 zoneVel *= 0.92f
                 zone = (zone + zoneVel * dt * 1.6f).coerceIn(0f, 1f - zoneH)
                 if (zone <= 0f || zone >= 1f - zoneH) zoneVel *= -0.3f
@@ -372,7 +555,12 @@ private fun ReelGame(rarity: Int, onWin: () -> Unit, onLose: () -> Unit) {
                 if (nextTurn <= 0f) { fishTarget = Random.nextFloat() * 0.9f + 0.05f; nextTurn = Random.nextFloat() * 1.4f / restless + 0.3f }
                 fishY += (fishTarget - fishY) * dt * 2.2f * restless
                 val inside = fishY in zone..(zone + zoneH)
-                progress = (progress + (if (inside) 0.3f else -0.13f) * dt).coerceIn(0f, 1f)
+                val delta = when {
+                    inside -> 0.32f * dt
+                    grace > 0f -> 0f
+                    else -> -0.13f * dt
+                }
+                progress = (progress + delta).coerceIn(0f, 1f)
                 when { progress >= 1f -> 1; progress <= 0f -> -1; else -> 0 }
             }
             if (done == 1) { onWin(); break }
@@ -398,7 +586,7 @@ private fun ReelGame(rarity: Int, onWin: () -> Unit, onLose: () -> Unit) {
                 drawRoundRect(c.mint.copy(alpha = if (holding) 0.95f else 0.75f), Offset(4.dp.toPx(), zTop), Size(size.width - 8.dp.toPx(), size.height * zoneH), r)
                 drawRoundRect(c.line, Offset(4.dp.toPx(), zTop), Size(size.width - 8.dp.toPx(), size.height * zoneH), r, style = Stroke(2.dp.toPx()))
                 val fy = size.height * (1f - fishY)
-                drawFish(Offset(size.width / 2, fy), size.width * 0.7f, fishLook(""), c.ink, wiggle = sin(fishY * 40f))
+                drawFish(Offset(size.width / 2, fy), size.width * 0.7f, look, c.ink, wiggle = sin(fishY * 40f))
                 drawRoundRect(c.line, cornerRadius = r, style = Stroke(2.dp.toPx()))
             }
         }
@@ -406,7 +594,14 @@ private fun ReelGame(rarity: Int, onWin: () -> Unit, onLose: () -> Unit) {
 }
 
 @Composable
-private fun CatchCard(f: com.mert.paticat.domain.model.FishSpecies, onKeep: () -> Unit, onSell: () -> Unit, onFeed: () -> Unit) {
+private fun CatchCard(
+    f: FishSpecies,
+    isNew: Boolean,
+    catFull: Boolean,
+    onKeep: () -> Unit,
+    onSell: () -> Unit,
+    onFeed: () -> Unit
+) {
     val c = Kittie.colors
     val name = stringResource(f.nameResId)
     val pop = remember { Animatable(0.4f) }
@@ -415,9 +610,12 @@ private fun CatchCard(f: com.mert.paticat.domain.model.FishSpecies, onKeep: () -
     StickerSurface(Modifier.fillMaxWidth(), contentPadding = PaddingValues(18.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             val rarityColor = when (f.rarity) { 3 -> c.butter; 2 -> c.sky; else -> c.paperDeep }
-            KittieTag(stringResource(when (f.rarity) { 3 -> R.string.fish_rarity_3; 2 -> R.string.fish_rarity_2; else -> R.string.fish_rarity_1 }), color = rarityColor)
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(fishRes(f.id)), contentDescription = null,
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KittieTag(stringResource(when (f.rarity) { 3 -> R.string.fish_rarity_3; 2 -> R.string.fish_rarity_2; else -> R.string.fish_rarity_1 }), color = rarityColor)
+                if (isNew) KittieTag(stringResource(R.string.fish_new_badge), color = c.tangerine)
+            }
+            Image(
+                painterResource(fishRes(f.id)), contentDescription = name,
                 modifier = Modifier.size(170.dp, 110.dp).padding(vertical = 6.dp)
                     .graphicsLayer { scaleX = pop.value; scaleY = pop.value; rotationZ = wig.value * 4f }
             )
@@ -428,7 +626,14 @@ private fun CatchCard(f: com.mert.paticat.domain.model.FishSpecies, onKeep: () -
                 KittieButton(stringResource(R.string.fish_sell, f.coinValue), onSell, Modifier.weight(1f), color = c.butter, size = ButtonSize.Medium)
             }
             Spacer(Modifier.height(8.dp))
-            KittieButton(stringResource(R.string.fish_feed), onFeed, Modifier.fillMaxWidth(), color = c.tangerine, size = ButtonSize.Medium)
+            KittieButton(
+                text = if (catFull) stringResource(R.string.fish_cat_full) else stringResource(R.string.fish_feed, f.hunger),
+                onClick = onFeed,
+                enabled = !catFull,
+                modifier = Modifier.fillMaxWidth(),
+                color = c.tangerine,
+                size = ButtonSize.Medium
+            )
         }
     }
 }

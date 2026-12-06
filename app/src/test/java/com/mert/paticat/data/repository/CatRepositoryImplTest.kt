@@ -44,7 +44,7 @@ class CatRepositoryImplTest {
         repository.decreaseHungerOverTime()
 
         verify(catDao).applyDecay(
-            hungerLoss = 16,  // 2 whole hours * 8
+            hungerLoss = 6,   // 2 whole hours * 3
             moodLoss = 2,     // 2 whole hours * 1 (cat is not hungry)
             expectedLastUpdated = lastUpdated,
             newLastUpdated = lastUpdated + TimeUnit.HOURS.toMillis(2)

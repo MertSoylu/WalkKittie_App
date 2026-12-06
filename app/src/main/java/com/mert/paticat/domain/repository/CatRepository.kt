@@ -47,7 +47,7 @@ interface CatRepository {
     suspend fun spendPlayToken(): Boolean
 
     /**
-     * Puts [cosmeticId] into the [category] slot, or clears the hat/collar slot when [cosmeticId] is null.
+     * Puts [cosmeticId] into the [category] slot, or clears the hat slot when [cosmeticId] is null.
      * A null scene is ignored because a scene is always set.
      */
     suspend fun setEquipped(category: CosmeticCategory, cosmeticId: String?)

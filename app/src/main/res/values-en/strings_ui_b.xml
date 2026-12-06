@@ -1,13 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="cos_hat_explorer">Explorer hat</string>
-    <string name="cos_hat_beanie">Wool beanie</string>
+    <string name="cos_hat_beanie">Artist beret</string>
     <string name="cos_hat_straw">Straw hat</string>
     <string name="cos_hat_leaf_crown">Leaf crown</string>
-    <string name="cos_collar_red_scarf">Red scarf</string>
-    <string name="cos_collar_bell">Bell collar</string>
-    <string name="cos_collar_bowtie">Bow tie</string>
-    <string name="cos_collar_bandana">Camp bandana</string>
     <string name="cos_scene_cushion">Sunny cushion</string>
     <string name="cos_scene_forest_camp">Forest camp</string>
     <string name="cos_scene_rainy_window">Rainy window</string>
@@ -28,7 +24,7 @@
     <string name="fish_moon_fish">Moon fish</string>
 
     <string name="walk_cta">Go for a walk</string>
-    <string name="walk_cta_body">Walk briskly and earn up to 2× gold.</string>
+    <string name="walk_cta_body">Walk briskly to earn up to 2× gold and paw tokens.</string>
     <string name="walk_active_bar">Walk in progress · %1$s</string>
     <string name="walk_pick_title">How long shall we walk?</string>
     <string name="walk_pick_free">Free</string>
@@ -37,9 +33,13 @@
     <string name="walk_pause">Pause</string>
     <string name="walk_resume">Resume</string>
     <string name="walk_finish">Finish</string>
+    <string name="walk_hold_finish">Hold to finish</string>
+    <string name="walk_hold_hint">Press and hold for 1 second to finish the walk.</string>
+    <string name="walk_discard">Discard walk</string>
     <string name="walk_cadence">steps/min</string>
     <string name="walk_steps">steps</string>
     <string name="walk_left">%1$s left</string>
+    <string name="walk_target_done">Target time reached!</string>
     <string name="walk_tier_easy">Easy pace</string>
     <string name="walk_tier_brisk">Brisk!</string>
     <string name="walk_tier_fast">Super paws!</string>
@@ -51,76 +51,235 @@
     <string name="walk_summary_avg">Avg. pace</string>
     <string name="walk_duration">Duration</string>
     <string name="walk_summary_tokens">+%1$d paw tokens</string>
-    <string name="walk_summary_hint">Walks over 500 steps earn paw tokens.</string>
+    <string name="walk_summary_hint">500+ steps earn +1 token; 5 min at Super paws earns +1 bonus token!</string>
     <string name="walk_done">Nice</string>
+    <string name="walk_share_text">Walked %2$s steps (%3$s %4$s, %5$s) with %1$s! #WalkKittie</string>
     <string name="walk_sessions_title">Recent walks</string>
+    <string name="walk_delete_title">Delete this walk?</string>
+    <string name="walk_delete_body">This walk record will be removed from your history.</string>
     <string name="walk_need_sensor">This device has no step sensor.</string>
+    <string name="walk_need_permission">Allow activity permission so we can count your walk steps.</string>
 
     <string name="cat_wardrobe">Wardrobe</string>
     <string name="cat_play">Play time</string>
     <string name="shop_tab_food">Food</string>
-    <string name="shop_tab_collection">Collection</string>
+    <string name="shop_buy_and_feed">Buy &amp; feed</string>
     <string name="wardrobe_hats">Hats</string>
-    <string name="wardrobe_collars">Collars</string>
     <string name="wardrobe_scenes">Places</string>
     <string name="wardrobe_equipped">Wearing</string>
     <string name="wardrobe_wear">Wear</string>
-    <string name="wardrobe_locked_hint">Buy it in the collection</string>
+    <string name="wardrobe_remove">Take off</string>
+    <string name="wardrobe_buy_title">Buy %1$s?</string>
+    <string name="wardrobe_buy_body">Costs %1$d gold and will be put on right away.</string>
+    <string name="wardrobe_buy_confirm">Buy · %1$d</string>
     <string name="react_cosmetic_bought">New item in your collection!</string>
     <string name="react_equipped">Looks great!</string>
+    <string name="react_unequipped">Hat taken off.</string>
+    <string name="pantry_overfeed_title">%1$s is almost full!</string>
+    <string name="pantry_overfeed_body">Fullness is %1$d%%. Still feed %2$s (+%3$d fullness)?</string>
+    <string name="pantry_feed_anyway">Feed anyway</string>
     <string name="tokens_label">Paw tokens</string>
+    <string name="tokens_explain_title">How to earn paw tokens</string>
+    <string name="tokens_explain_body">Every active walk over 500 steps earns +1 token, 5 min at Super paws earns +1 bonus token, and hitting your daily step goal earns +1 token.</string>
+    <string name="tokens_go_walk">Go for a walk</string>
+
+    <!-- Rich cat dialogue pool -->
+    <string name="cat_idle_morning">Good morning %1$s! Where are our paws taking us today?</string>
+    <string name="cat_idle_day">Lovely weather for a stroll, what do you say?</string>
+    <string name="cat_idle_evening">Shall we unwind together with a cozy purr?</string>
+    <string name="cat_idle_night">The stars are out… almost nap time.</string>
+    <string name="cat_idle_hat">Doesn\'t this hat look dashing on me?</string>
+    <string name="cat_idle_hungry">There\'s a tiny orchestra in my tummy… check the pantry?</string>
+    <string name="cat_idle_excited">I\'m over the moon today! Every step with you is magic.</string>
+    <string name="cat_pet_1">Purrr… right behind the ears, heaven!</string>
+    <string name="cat_pet_2">Purrr… purrr… a little more please!</string>
+    <string name="cat_pet_3">Paw of approval! That made my day.</string>
+    <string name="cat_feed_dry">Crunch, crunch! Just the snack I needed.</string>
+    <string name="cat_feed_canned">Yum! I can never resist canned food.</string>
+    <string name="cat_feed_tuna">Tuna?! My tail is spinning like a propeller!</string>
+    <string name="cat_feed_feast">A royal feast! Thank you, %1$s!</string>
 
     <string name="act_title">Play time</string>
-    <string name="act_subtitle">Play with the tokens you earn on walks.</string>
+    <string name="act_subtitle">Play free cozy games or bring walk tokens down to the lake.</string>
     <string name="act_fishing">Lakeside</string>
-    <string name="act_fishing_body">Spend a token to cast, catch rare fish.</string>
+    <string name="act_fishing_body">Spend 1 token to cast, collect 12 species or trade for gold.</string>
     <string name="act_trail">Trail puzzle</string>
-    <string name="act_trail_body">Rotate the stones and lead the cat home.</string>
+    <string name="act_trail_body">Rotate the stones and lead the cat home. +%1$d gold daily!</string>
     <string name="act_firefly">Firefly night</string>
-    <string name="act_firefly_body">Catch lights for 45 seconds, dodge the pinecones.</string>
+    <string name="act_firefly_body">Catch lights for %1$d seconds, dodge pinecones. Up to %2$d gold/day!</string>
     <string name="act_purr">Purr break</string>
-    <string name="act_purr_body">Breathe and rest together with your cat.</string>
+    <string name="act_purr_body">Breathe along to gentle purrs, unwind and lift your cat\'s mood.</string>
     <string name="act_cost_token">1 token</string>
     <string name="act_free">Free</string>
-    <string name="act_daily">Daily</string>
-    <string name="act_no_tokens">No tokens. Fancy a walk?</string>
+    <string name="act_daily">Daily +%1$d</string>
+    <string name="act_no_tokens">No tokens left. Take a 500+ step walk to earn one!</string>
 
     <string name="fish_cast">Cast</string>
     <string name="fish_wait">Patience…</string>
-    <string name="fish_bite">A bite! Hold!</string>
-    <string name="fish_hold_hint">Hold to rise, release to sink. Keep the fish in the green zone.</string>
+    <string name="fish_bite">A bite! Hook it!</string>
+    <string name="fish_hold_hint">Hold anywhere to rise, release to sink. Keep the fish in the green zone.</string>
     <string name="fish_lost">It got away! Next time…</string>
-    <string name="fish_caught">You caught a %1$s!</string>
-    <string name="fish_keep">Add to log</string>
-    <string name="fish_sell">Sell · %1$d</string>
-    <string name="fish_feed">Give to cat</string>
+    <string name="fish_caught">Caught: %1$s!</string>
+    <string name="fish_new_badge">NEW SPECIES!</string>
+    <string name="fish_keep">Keep in log</string>
+    <string name="fish_sell">Sell · +%1$d</string>
+    <string name="fish_feed">Feed cat · +%1$d</string>
+    <string name="fish_cat_full">Your cat is full</string>
     <string name="fish_log">Lake log · %1$d/12</string>
+    <string name="fish_held_count">Held: %1$d</string>
+    <string name="fish_leave_title">Reel in and leave?</string>
+    <string name="fish_leave_body">Leaving now forfeits the token spent on this cast.</string>
     <string name="fish_rarity_1">Common</string>
     <string name="fish_rarity_2">Rare</string>
     <string name="fish_rarity_3">Legendary</string>
 
     <string name="trail_moves">%1$d moves</string>
+    <string name="trail_moves_label">moves</string>
     <string name="trail_solved">We made it home!</string>
-    <string name="trail_reward_today">Today\'s reward: +15 gold</string>
+    <string name="trail_reward_today">Today\'s reward: +%1$d gold</string>
     <string name="trail_already">You solved today\'s puzzle. New one tomorrow!</string>
-    <string name="trail_hint">Tap a stone to rotate it.</string>
+    <string name="trail_practice">Play practice board</string>
+    <string name="trail_hint">Tap stones to connect the left entry to the house on the right.</string>
 
     <string name="firefly_score">Score %1$d</string>
     <string name="firefly_best">Best %1$d</string>
+    <string name="firefly_new_best">New best!</string>
     <string name="firefly_start">Start</string>
     <string name="firefly_again">Again</string>
     <string name="firefly_over">Night is over!</string>
     <string name="firefly_reward">+%1$d gold</string>
+    <string name="firefly_cap_left">Gold left today: %1$d</string>
+    <string name="firefly_cap_done">Daily gold cap reached — play for a new record!</string>
+    <string name="firefly_legend">Light +1 · Golden +3 · Pinecone -3</string>
 
     <string name="purr_pick">How long shall we rest?</string>
     <string name="purr_inhale">Breathe in</string>
     <string name="purr_exhale">Breathe out</string>
     <string name="purr_done">Rested. Your cat is so happy!</string>
+    <string name="purr_reward_summary">+%1$d mood · +%2$d gold</string>
     <string name="purr_stop">Finish</string>
+    <string name="purr_leave_title">End purr break early?</string>
+    <string name="purr_leave_body">Completed minutes will still reward your cat.</string>
+
     <string name="wardrobe_coats">Coat</string>
     <string name="coat_orange">Orange tabby</string>
     <string name="coat_tuxedo">Tuxedo</string>
     <string name="coat_silver">Silver tabby</string>
     <string name="coat_calico">Calico</string>
     <string name="coat_siamese">Siamese</string>
+
+    <!-- Day-1 Welcome Checklist -->
+    <string name="welcome_title">First day adventure</string>
+    <string name="welcome_step_feed">Feed %1$s from the pantry</string>
+    <string name="welcome_step_walk">Take your first 100 steps or start a walk</string>
+    <string name="welcome_step_widget">Add the cat widget to your home screen</string>
+    <string name="welcome_claim">Claim reward · +%1$d gold</string>
+    <string name="welcome_progress">%1$d/3 done</string>
+
+    <!-- Daily Mini Goal -->
+    <string name="mini_goal_kicker">TODAY\'S TINY GOAL</string>
+    <string name="mini_goal_steps_3k">Walk 3,000 steps today</string>
+    <string name="mini_goal_walk">Finish 1 active walk today</string>
+    <string name="mini_goal_trail">Solve today\'s trail puzzle</string>
+    <string name="mini_goal_half_goal">Reach 50%% of your daily step goal</string>
+    <string name="mini_goal_claim">Claim · +%1$d</string>
+    <string name="mini_goal_done">Today\'s tiny goal is done!</string>
+
+    <!-- Streak Freeze -->
+    <string name="freeze_title">Paw shield</string>
+    <string name="freeze_count">%1$d shield(s)</string>
+    <string name="freeze_desc">Automatically protects your streak if you miss a day. You get 1 free shield every week (max 3).</string>
+    <string name="freeze_buy">Get shield · %1$d gold</string>
+    <string name="freeze_max">Shield pouch is full</string>
+    <string name="freeze_bought">Paw shield added!</string>
+
+    <!-- Bond & Sticker Album -->
+    <string name="bond_tier_1">New friend</string>
+    <string name="bond_tier_2">Walk buddy</string>
+    <string name="bond_tier_3">Close companion</string>
+    <string name="bond_tier_4">Soul mate</string>
+    <string name="album_title">Sticker album</string>
+    <string name="album_progress">%1$d/%2$d stickers</string>
+    <string name="sticker_first_steps">First steps</string>
+    <string name="sticker_first_steps_desc">Walk 1,000 total steps</string>
+    <string name="sticker_first_walk">First stroll</string>
+    <string name="sticker_first_walk_desc">Finish your first active walk</string>
+    <string name="sticker_10k_day">10K club</string>
+    <string name="sticker_10k_day_desc">Hit 10,000 steps in a single day</string>
+    <string name="sticker_streak_7">7-day streak</string>
+    <string name="sticker_streak_7_desc">Reach your goal 7 days in a row</string>
+    <string name="sticker_streak_30">Month champion</string>
+    <string name="sticker_streak_30_desc">Reach your goal 30 days in a row</string>
+    <string name="sticker_50km">Long traveler</string>
+    <string name="sticker_50km_desc">Walk 50 km in total</string>
+    <string name="sticker_fish_6">Lake explorer</string>
+    <string name="sticker_fish_6_desc">Discover 6 fish species</string>
+    <string name="sticker_fish_12">Master angler</string>
+    <string name="sticker_fish_12_desc">Discover all 12 fish species</string>
+
+    <!-- History extras -->
+    <string name="history_empty_title">Your journey starts today!</string>
+    <string name="history_empty_body">Go for your first walk and watch your steps come alive here.</string>
+    <string name="history_lifetime_title">All time</string>
+    <string name="history_lifetime_steps">%1$s steps · %2$s %3$s</string>
+    <string name="history_prev_period">Prev</string>
+    <string name="history_next_period">Next</string>
+
+    <!-- Widget & Review gentle prompts -->
+    <string name="widget_prompt_title">Add your cat to home screen</string>
+    <string name="widget_prompt_body">Glance at your steps and your cat\'s mood anytime.</string>
+    <string name="widget_prompt_add">Add widget</string>
+    <string name="widget_prompt_later">Later</string>
+    <string name="widget_added_toast">Widget pin request sent to your home screen!</string>
+    <string name="widget_unsupported_toast">Long-press your home screen and open Widgets to add WalkKittie.</string>
+    <string name="review_prompt_title">Enjoying walks with WalkKittie?</string>
+    <string name="review_prompt_body">A quick rating helps more people discover a calmer way to walk.</string>
+    <string name="review_prompt_yes">Rate now</string>
+    <string name="review_prompt_no">Not now</string>
+    <string name="ui_onb_name_wait">Psst… what\'s your name?</string>
+    <string name="ui_onb_name_greet">Nice to meet you, %1$s!</string>
+    <string name="goal_equiv">≈ %1$s %2$s · ≈ %3$d min of walking</string>
+    <string name="widget_card_label">Cat card</string>
+    <string name="widget_ring_label">Step ring</string>
+    <string name="widget_scene_label">Cat\'s corner</string>
+    <string name="widget_ring_desc">Today\'s steps in a ring, with your cat in the middle.</string>
+    <string name="widget_scene_desc">Your cat in its own scene, saying what\'s on its mind.</string>
+    <string name="widget_feed">Feed</string>
+    <string name="widget_walk_short">Walk</string>
+    <string name="widget_steps_unit">steps</string>
+    <string name="widget_mood_sleepy">Sleepy</string>
+    <string name="widget_line_happy">Feeling good — how about you?</string>
+    <string name="widget_line_excited">Full of beans — let\'s walk!</string>
+    <string name="widget_line_hungry">My tummy\'s rumbling… any food?</string>
+    <string name="widget_line_sad">How about a little walk?</string>
+    <string name="widget_line_sleepy">Zzz… just a little nap.</string>
+    <string name="widget_line_steps_left">%1$s steps to your goal</string>
+    <string name="widget_line_goal_done">Goal done — you\'re amazing!</string>
+    <string name="widget_line_no_steps">Waiting for today\'s first step</string>
+    <string name="widget_line_stats">Full %1$d%% · Mood %2$d%%</string>
+    <string name="notif_steps_title">%1$s steps · %2$d%%</string>
+    <string name="notif_steps_left">%1$s steps to go · %2$s is cheering you on</string>
+    <string name="notif_steps_done">Goal done! %1$s is so proud of you</string>
+    <string name="notif_steps_none">%1$s is waiting for today\'s first step</string>
+    <string name="notif_walk_title">Walking with %1$s</string>
+    <string name="notif_walk_text">%1$s · %2$s steps · %3$d gold</string>
+
+    <!-- Privacy policy (Settings) -->
+    <string name="privacy_updated">Last updated: December 6, 2026</string>
+    <string name="privacy_t1">Your data stays on your device</string>
+    <string name="privacy_t2">Step counting and permissions</string>
+    <string name="privacy_t3">No ads, no tracking</string>
+    <string name="privacy_t4">Backup</string>
+    <string name="privacy_t5">Google Play services</string>
+    <string name="privacy_t6">Deleting your data</string>
+    <string name="privacy_t7">Children</string>
+    <string name="privacy_t8">Contact</string>
+    <string name="privacy_b1">WalkKittie needs no account and sends no data to any server. Your steps, your cat\'s progress, walk history, settings and the name you enter are stored only on this device.</string>
+    <string name="privacy_b2">The \"Physical activity\" permission is used only to count steps with your phone\'s step sensor. We don\'t use your location. Your step data is never sold, shared or sent off the device. The notification permission is for the step counter, walks and cat reminders.</string>
+    <string name="privacy_b3">The app contains no ads, analytics, tracking or third-party data collection tools.</string>
+    <string name="privacy_b4">If Android backup is on, your progress may be backed up, encrypted, to your Google account and restored on a new phone. You can turn this off in system settings.</string>
+    <string name="privacy_b5">Google Play In-App Updates is used to offer new versions. It is handled by Google Play and covered by Google\'s privacy policy.</string>
+    <string name="privacy_b6">Use Settings → Reset all data, or uninstall the app, to permanently delete all of your data.</string>
+    <string name="privacy_b7">WalkKittie does not collect personal data from anyone, of any age.</string>
+    <string name="privacy_b8">For questions, write to us at the developer contact address on the Google Play listing. If this policy changes, the current version will be shown here.</string>
 </resources>

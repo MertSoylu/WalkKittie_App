@@ -4,7 +4,6 @@ import android.util.Log
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.repository.CatRepository
-import com.mert.paticat.domain.repository.UserProfileRepository
 import com.mert.paticat.domain.repository.WalkSessionRepository
 import com.mert.paticat.ui.screens.walk.WalkSessionState
 import com.mert.paticat.ui.screens.walk.WalkSummary
@@ -36,7 +35,6 @@ import javax.inject.Singleton
 class WalkSessionManager @Inject constructor(
     private val catRepository: CatRepository,
     private val walkSessionRepository: WalkSessionRepository,
-    private val userProfileRepository: UserProfileRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val stepCounterManager: StepCounterManager
 ) {
@@ -64,7 +62,6 @@ class WalkSessionManager @Inject constructor(
             val walk = WalkEngine(
                 startTimeMs = now,
                 targetMin = targetMin?.takeIf { it > 0 },
-                weightKg = profileWeight(),
                 nowMs = now
             )
             engine = walk
@@ -120,10 +117,16 @@ class WalkSessionManager @Inject constructor(
         if (summary.tokensEarned > 0) {
             catRepository.addPlayTokens(summary.tokensEarned)
         }
-        try {
-            walkSessionRepository.insert(walk.toRecord(summary, endMs))
-        } catch (e: Exception) {
-            Log.e(TAG, "Could not save walk session", e)
+        if (summary.steps >= 50) {
+            userPreferencesRepository.markWelcomeWalked()
+        }
+        // Only record meaningful walks so accidental 0-step taps don't pollute History
+        if (summary.steps > 0 || summary.durationSec >= MIN_RECORD_SEC) {
+            try {
+                walkSessionRepository.insert(walk.toRecord(summary, endMs))
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not save walk session", e)
+            }
         }
         return summary
     }
@@ -139,6 +142,13 @@ class WalkSessionManager @Inject constructor(
         }
         if (coins > 0) {
             catRepository.addCoins(coins, EconomySource.WALK_SESSION)
+        }
+    }
+
+    /** Immediately clears any active walk without paying coins (used during full data reset). */
+    suspend fun forceReset() {
+        mutex.withLock {
+            closeSession()
         }
     }
 
@@ -174,9 +184,6 @@ class WalkSessionManager @Inject constructor(
             persist(now)
         }
     }
-
-    private suspend fun profileWeight(): Float =
-        userProfileRepository.getUserProfileOnce()?.weight ?: DEFAULT_WEIGHT_KG
 
     /** Ends the in-memory session and clears its snapshot. Caller holds [mutex]. */
     private suspend fun closeSession() {
@@ -227,6 +234,6 @@ class WalkSessionManager @Inject constructor(
         const val TAG = "WalkSessionManager"
         const val TICK_MS = 1_000L
         const val PERSIST_INTERVAL_MS = 10_000L
-        const val DEFAULT_WEIGHT_KG = 70f
+        const val MIN_RECORD_SEC = 30
     }
 }

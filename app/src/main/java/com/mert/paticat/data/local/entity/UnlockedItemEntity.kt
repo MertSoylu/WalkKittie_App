@@ -4,8 +4,9 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Collection record. Cosmetics use the CosmeticCategory name (HAT, COLLAR, SCENE) as [category] (count 1 when owned).
+ * Collection record. Cosmetics use the CosmeticCategory name (HAT, SCENE) as [category] (count 1 when owned).
  * Fish use category "FISH" and [count] for how many are held.
+ * Milestone stickers use category "STICKER".
  */
 @Entity(tableName = "unlocked_items")
 data class UnlockedItemEntity(

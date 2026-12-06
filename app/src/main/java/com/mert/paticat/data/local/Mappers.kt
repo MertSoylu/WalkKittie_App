@@ -28,7 +28,6 @@ fun CatEntity.toDomain(): Cat = Cat(
     lastInteractionTime = lastInteractionTime,
     playTokens = playTokens,
     equippedHatId = equippedHatId,
-    equippedCollarId = equippedCollarId,
     equippedSceneId = equippedSceneId
 )
 
@@ -42,7 +41,6 @@ fun Cat.toEntity(): CatEntity = CatEntity(
     lastInteractionTime = lastInteractionTime,
     playTokens = playTokens,
     equippedHatId = equippedHatId,
-    equippedCollarId = equippedCollarId,
     equippedSceneId = equippedSceneId
 )
 
@@ -85,7 +83,8 @@ fun DailyStatsEntity.toDomain(): DailyStats = DailyStats(
     steps = steps,
     caloriesBurned = caloriesBurned,
     distanceKm = if (distanceKm > 0.0) distanceKm else (steps * 0.75) / 1000.0,
-    activeMinutes = activeMinutes
+    activeMinutes = activeMinutes,
+    stepGoal = stepGoal
 )
 
 fun DailyStats.toEntity(): DailyStatsEntity = DailyStatsEntity(
@@ -94,7 +93,8 @@ fun DailyStats.toEntity(): DailyStatsEntity = DailyStatsEntity(
     caloriesBurned = caloriesBurned,
     distanceKm = distanceKm,
     activeMinutes = activeMinutes,
-    lastSyncTime = System.currentTimeMillis()
+    lastSyncTime = System.currentTimeMillis(),
+    stepGoal = stepGoal
 )
 
 // UserProfile Mappers
@@ -102,7 +102,6 @@ fun UserProfileEntity.toDomain(): UserProfile = UserProfile(
     id = id,
     name = name,
     gender = gender,
-    weight = weight,
     dailyStepGoal = dailyStepGoal,
     currentStreak = currentStreak,
     longestStreak = longestStreak
@@ -112,7 +111,6 @@ fun UserProfile.toEntity(): UserProfileEntity = UserProfileEntity(
     id = id,
     name = name,
     gender = gender,
-    weight = weight,
     dailyStepGoal = dailyStepGoal,
     currentStreak = currentStreak,
     longestStreak = longestStreak

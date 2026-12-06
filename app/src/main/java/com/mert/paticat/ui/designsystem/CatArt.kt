@@ -2,6 +2,7 @@ package com.mert.paticat.ui.designsystem
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -24,10 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.animation.SizeTransform
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,20 +48,25 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mert.paticat.R
 import com.mert.paticat.domain.model.CatCoat
 import com.mert.paticat.domain.model.CatState
 import com.mert.paticat.ui.theme.Kittie
+import com.mert.paticat.ui.theme.LocalReducedMotion
 import com.mert.paticat.ui.theme.Motion
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Picks the illustration. Hunger between 25–45 uses the "tired" variants. */
+/** Picks the illustration. Hunger between 25-45 uses the "tired" variants. */
 @DrawableRes
 fun catDrawable(state: CatState, hunger: Int): Int = when (state) {
     CatState.HUNGRY -> R.drawable.cat_hungry
@@ -117,7 +126,8 @@ private class Heart(val id: Long, val x0: Float, val drift: Float, val size: Flo
 /**
  * The cat is never still: it breathes (anchored at its paws), sways a little,
  * squash-and-stretches into a hop when tapped and releases a puff of hearts.
- * [bumpKey] lets the parent trigger the hop (e.g. after feeding).
+ * [bumpKey] lets the parent trigger the hop (e.g. after feeding or accepted pet).
+ * Set [bounceOnTap] = false when the parent controls bounce via [bumpKey] (avoids double-bounce).
  */
 @Composable
 fun LivingCat(
@@ -130,18 +140,21 @@ fun LivingCat(
     hearts: Boolean = true,
     showShadow: Boolean = true,
     hatId: String? = null,
-    collarId: String? = null,
-    /** Forces a specific illustration (e.g. the walking pose) instead of the mood-based one. */
     poseRes: Int? = null,
+    bounceOnTap: Boolean = true,
+    contentDescription: String? = null
 ) {
     val c = Kittie.colors
     val coat = LocalCatCoat.current
+    val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
 
     val breathe = rememberInfiniteTransition(label = "breathe")
-    val inhale by breathe.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = Motion.Emphasized), RepeatMode.Reverse), label = "in")
-    val sway by breathe.animateFloat(-1f, 1f, infiniteRepeatable(tween(5200, easing = Motion.Emphasized), RepeatMode.Reverse), label = "sway")
+    val inhaleRaw by breathe.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = Motion.Emphasized), RepeatMode.Reverse), label = "in")
+    val swayRaw by breathe.animateFloat(-1f, 1f, infiniteRepeatable(tween(5200, easing = Motion.Emphasized), RepeatMode.Reverse), label = "sway")
+    val inhale = if (reducedMotion) 0f else inhaleRaw
+    val sway = if (reducedMotion) 0f else swayRaw
 
     val squashX = remember { Animatable(1f) }
     val squashY = remember { Animatable(1f) }
@@ -150,13 +163,14 @@ fun LivingCat(
     val palette = listOf(c.tangerine, c.blush, c.butter, c.teal)
 
     fun bounce() {
-        scope.launch {
-            // anticipation squash → stretch on take-off → land squash → settle
-            launch { squashX.animateTo(1.14f, tween(90)); squashX.animateTo(0.9f, tween(140)); squashX.animateTo(1f, Motion.jelly()) }
-            launch { squashY.animateTo(0.84f, tween(90)); squashY.animateTo(1.1f, tween(140)); squashY.animateTo(1f, Motion.jelly()) }
-            hop.animateTo(0f, tween(90))
-            hop.animateTo(1f, tween(220, easing = Motion.EmphasizedDecelerate))
-            hop.animateTo(0f, Motion.pop())
+        if (!reducedMotion) {
+            scope.launch {
+                launch { squashX.animateTo(1.14f, tween(90)); squashX.animateTo(0.9f, tween(140)); squashX.animateTo(1f, Motion.jelly()) }
+                launch { squashY.animateTo(0.84f, tween(90)); squashY.animateTo(1.1f, tween(140)); squashY.animateTo(1f, Motion.jelly()) }
+                hop.animateTo(0f, tween(90))
+                hop.animateTo(1f, tween(220, easing = Motion.EmphasizedDecelerate))
+                hop.animateTo(0f, Motion.pop())
+            }
         }
         if (hearts) {
             repeat(6) { i ->
@@ -170,7 +184,7 @@ fun LivingCat(
                 )
                 particles += h
                 scope.launch {
-                    kotlinx.coroutines.delay(h.delayMs.toLong())
+                    delay(h.delayMs.toLong())
                     h.t.animateTo(1f, tween(1300, easing = Motion.EmphasizedDecelerate))
                     particles.remove(h)
                 }
@@ -180,17 +194,41 @@ fun LivingCat(
 
     LaunchedEffect(bumpKey) { if (bumpKey != 0L) bounce() }
 
+    // Coat change = "magic paint": the new fur spreads out from the paws in a growing circle
+    // while sparkles ride its edge.
+    var shownCoat by remember { mutableStateOf(coat) }
+    var oldCoat by remember { mutableStateOf<CatCoat?>(null) }
+    val wipe = remember { Animatable(1f) }
+    LaunchedEffect(coat) {
+        if (coat == shownCoat) return@LaunchedEffect
+        oldCoat = shownCoat
+        shownCoat = coat
+        if (reducedMotion) {
+            oldCoat = null
+        } else {
+            wipe.snapTo(0f)
+            wipe.animateTo(1f, tween(720, easing = Motion.Emphasized))
+            oldCoat = null
+        }
+    }
+
     val interaction = remember { MutableInteractionSource() }
     Box(
-        modifier.size(size),
+        modifier
+            .size(size)
+            .then(
+                if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription }
+                else Modifier
+            ),
         contentAlignment = Alignment.BottomCenter
     ) {
         if (showShadow) {
             Canvas(Modifier.fillMaxWidth().size(size * 0.12f)) {
                 val k = 1f - hop.value * 0.35f
                 val w = this.size.width * 0.55f * k * (1f + 0.02f * inhale)
+                val baseAlpha = if (c.isDark) 0.35f else 0.12f
                 drawOval(
-                    c.shadow.copy(alpha = if (c.isDark) 0.35f else 0.12f * (1f - hop.value * 0.4f)),
+                    c.shadow.copy(alpha = baseAlpha * (1f - hop.value * 0.4f)),
                     topLeft = Offset((this.size.width - w) / 2, this.size.height * 0.15f),
                     size = Size(w, this.size.height * 0.7f)
                 )
@@ -214,28 +252,57 @@ fun LivingCat(
                     translationY = -hop.value * this.size.height * 0.16f
                 }
                 .then(
-                    if (onTap != null) Modifier.clickable(interaction, null) {
-                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        bounce()
+                    if (onTap != null) Modifier.clickable(interaction, null, role = Role.Button) {
+                        if (bounceOnTap) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            bounce()
+                        }
                         onTap()
                     } else Modifier
                 )
         ) { res ->
             Box(Modifier.fillMaxSize()) {
-                Image(painterResource(coatDrawable(res, coat)), contentDescription = null, modifier = Modifier.fillMaxSize())
+                val previous = oldCoat
+                if (previous != null) {
+                    Image(painterResource(coatDrawable(res, previous)), contentDescription = null, modifier = Modifier.fillMaxSize())
+                }
+                Image(
+                    painterResource(coatDrawable(res, shownCoat)), contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (previous != null) Modifier.drawWithContent {
+                                val r = wipe.value * this.size.maxDimension * 1.15f
+                                val circle = Path().apply {
+                                    addOval(androidx.compose.ui.geometry.Rect(Offset(this@drawWithContent.size.width / 2f, this@drawWithContent.size.height * 0.9f), r))
+                                }
+                                clipPath(circle) { this@drawWithContent.drawContent() }
+                            } else Modifier
+                        )
+                )
                 AnimatedContent(
-                    targetState = hatId to collarId,
+                    targetState = hatId,
                     transitionSpec = {
                         (scaleIn(Motion.pop(), initialScale = 1.35f) + fadeIn(Motion.fade(160)))
                             .togetherWith(fadeOut(Motion.fade(120)))
                             .using(SizeTransform(clip = false))
                     },
                     label = "outfit",
-                ) { (h, col) -> CatOutfit(res, h, col) }
+                ) { h -> CatOutfit(res, h) }
             }
         }
-        // hearts layer
         Canvas(Modifier.fillMaxSize()) {
+            if (oldCoat != null) {
+                val k = wipe.value
+                val r = k * this.size.maxDimension * 1.15f
+                val o = Offset(this.size.width / 2f, this.size.height * 0.9f)
+                for (i in 0 until 9) {
+                    val ang = (-PI.toFloat()) * (0.06f + 0.88f * i / 8f) + sin(k * 9f + i) * 0.08f
+                    val p = o + Offset(cos(ang) * r, sin(ang) * r)
+                    val col = palette[i % palette.size]
+                    drawSparkle(p, (5f + 4f * sin(k * 12f + i * 1.7f).coerceAtLeast(0f)).dp.toPx(), col.copy(alpha = ((1f - k) * 1.2f).coerceAtMost(1f)))
+                }
+            }
             particles.forEach { p ->
                 val t = p.t.value
                 if (t <= 0f) return@forEach
@@ -268,12 +335,9 @@ fun DrawScope.drawHeart(center: Offset, size: Float, fill: Color, outline: Color
 
 private class Confetto(val angle: Float, val speed: Float, val spin: Float, val color: Int, val w: Float, val h: Float)
 
-/**
- * One-shot confetti burst. Change [trigger] to fire. Pieces launch radially,
- * fall under gravity, flutter and fade.
- */
 @Composable
 fun ConfettiBurst(trigger: Any?, modifier: Modifier = Modifier, origin: Offset = Offset(0.5f, 0.45f)) {
+    if (LocalReducedMotion.current) return
     val c = Kittie.colors
     val palette = listOf(c.tangerine, c.teal, c.butter, c.blush, c.mint, c.sky)
     val progress = remember { Animatable(1f) }

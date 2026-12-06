@@ -6,7 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mert.paticat.ui.theme.Kittie
+import com.mert.paticat.ui.theme.LocalReducedMotion
 import com.mert.paticat.ui.theme.Motion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -76,8 +81,18 @@ fun StickerSurface(
         label = "stickerPress"
     )
     val haptics = LocalHapticFeedback.current
-    val elevPx = with(LocalDensity.current) { elevation.toPx() }
-    val cornerPx = with(LocalDensity.current) { corner.toPx() }
+    val density = LocalDensity.current
+    val elevPx = with(density) { elevation.toPx() }
+    val cornerPx = with(density) { corner.toPx() }
+    val tiltRefPx = with(density) { 64.dp.toPx() }
+    val reducedMotion = LocalReducedMotion.current
+    // Where the finger landed: the sticker dips toward that corner like soft card stock.
+    var pressPoint by remember { mutableStateOf(Offset.Unspecified) }
+    if (onClick != null && !reducedMotion) {
+        LaunchedEffect(interaction) {
+            interaction.interactions.collect { if (it is PressInteraction.Press) pressPoint = it.pressPosition }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -100,6 +115,14 @@ fun StickerSurface(
                     translationY = elevPx * press
                     val s = 1f - 0.012f * press
                     scaleX = s; scaleY = s
+                    if (press > 0.001f && pressPoint.isSpecified && size.width > 0f) {
+                        val nx = (pressPoint.x / size.width * 2f - 1f).coerceIn(-1f, 1f)
+                        val ny = (pressPoint.y / size.height * 2f - 1f).coerceIn(-1f, 1f)
+                        val maxDeg = (8f * tiltRefPx / maxOf(size.width, size.height)).coerceIn(1.4f, 7f)
+                        rotationY = nx * maxDeg * press
+                        rotationX = -ny * maxDeg * press
+                        cameraDistance = 14f * density.density
+                    }
                 }
                 .clip(shape)
                 .background(color)
@@ -125,7 +148,7 @@ fun StickerSurface(
 enum class ButtonSize(val height: Dp, val corner: Dp, val elevation: Dp, val hPad: Dp) {
     Large(60.dp, 20.dp, 5.dp, 24.dp),
     Medium(48.dp, 16.dp, 4.dp, 18.dp),
-    Small(38.dp, 13.dp, 3.dp, 14.dp),
+    Small(44.dp, 14.dp, 4.dp, 14.dp),
 }
 
 @Composable
@@ -182,7 +205,7 @@ fun KittieIconButton(
     modifier: Modifier = Modifier,
     color: Color = Kittie.colors.card,
     tint: Color = Kittie.colors.ink,
-    size: Dp = 46.dp,
+    size: Dp = 48.dp,
 ) {
     StickerSurface(
         modifier = modifier,
@@ -203,6 +226,7 @@ fun KittieIconButton(
  * soft overshoot. Runs once per composition key.
  */
 fun Modifier.dropIn(index: Int = 0, key: Any? = Unit, distance: Dp = 28.dp): Modifier = composed {
+    if (LocalReducedMotion.current) return@composed this
     val progress = remember(key) { Animatable(0f) }
     val alpha = remember(key) { Animatable(0f) }
     val distPx = with(LocalDensity.current) { distance.toPx() }

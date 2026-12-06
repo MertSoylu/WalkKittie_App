@@ -3,17 +3,25 @@ package com.mert.paticat
 import android.content.Context
 import com.mert.paticat.data.local.dao.DailyStatsDao
 import com.mert.paticat.data.local.entity.DailyStatsEntity
+import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.UserProfileRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /** Today's totals after a reading was applied. */
-data class StepSnapshot(val date: String, val steps: Int, val stepGoal: Int)
+data class StepSnapshot(
+    val date: String,
+    val steps: Int,
+    val stepGoal: Int,
+    val justReachedGoal: Boolean = false
+)
 
 /** Gold cursor written by the pre-baseline step service, used once to avoid paying twice. */
 data class LegacyProgress(val date: String, val rewardedSteps: Long)
@@ -55,6 +63,9 @@ class StepStateStore @Inject constructor(@ApplicationContext context: Context) {
         .remove(LEGACY_KEY_INITIAL_SENSOR)
         .commit()
 
+    /** Clears all persisted step baseline state (used on full data reset). */
+    fun clear(): Boolean = prefs.edit().clear().commit()
+
     private companion object {
         // Shared file name with UserPreferencesRepository and BootReceiver
         const val PREFS_NAME = "walkkittie_step_prefs"
@@ -80,7 +91,8 @@ class StepLedger @Inject constructor(
     private val userProfileRepository: UserProfileRepository,
     private val stepCounterManager: StepCounterManager,
     private val stateStore: StepStateStore,
-    private val walkSessionManager: WalkSessionManager
+    private val walkSessionManager: WalkSessionManager,
+    private val userPreferencesRepository: UserPreferencesRepository
 ) {
 
     private val mutex = Mutex()
@@ -153,13 +165,12 @@ class StepLedger @Inject constructor(
 
         val nowMs = System.currentTimeMillis()
         val profile = userProfileRepository.getUserProfileOnce()
-        val weightKg = profile?.weight ?: DEFAULT_WEIGHT_KG
         val stepGoal = profile?.dailyStepGoal ?: DEFAULT_STEP_GOAL
 
         // Absolute totals first (safe to repeat), then the cursor, then gold. If any step before
         // the cursor commit fails, nothing was paid and the next reading simply redoes this work.
-        closed?.let { persistDay(it.date, it.steps, weightKg, nowMs) }
-        persistDay(todayState.date, todayState.steps, weightKg, nowMs)
+        closed?.let { persistDay(it.date, it.steps, stepGoal, nowMs) }
+        persistDay(todayState.date, todayState.steps, stepGoal, nowMs)
         check(stateStore.save(todayState)) { "Step state could not be written" }
 
         if (legacyPayout > 0) {
@@ -173,15 +184,37 @@ class StepLedger @Inject constructor(
         }
 
         val steps = todayState.steps.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
+        var justReachedGoal = false
+        if (steps >= 100) {
+            userPreferencesRepository.markWelcomeWalked()
+        }
+        if (steps >= stepGoal && stepGoal > 0) {
+            val parsedDate = runCatching { LocalDate.parse(todayState.date) }.getOrElse { LocalDate.now() }
+            if (userPreferencesRepository.claimDailyGoalReward(parsedDate)) {
+                catRepository.addCoins(
+                    amount = EconomyConfig.DAILY_GOAL_GOLD_REWARD,
+                    source = EconomySource.DAILY_GOAL_REWARD,
+                    note = todayState.date
+                )
+                catRepository.addPlayTokens(EconomyConfig.DAILY_GOAL_TOKEN_REWARD)
+                justReachedGoal = true
+            }
+        }
+
         stepCounterManager.updateLiveSteps(steps)
-        return StepSnapshot(date = todayState.date, steps = steps, stepGoal = stepGoal)
+        return StepSnapshot(
+            date = todayState.date,
+            steps = steps,
+            stepGoal = stepGoal,
+            justReachedGoal = justReachedGoal
+        )
     }
 
     /** Writes absolute totals for [date]. Idempotent, so repeating it never changes the result. */
-    private suspend fun persistDay(date: String, steps: Long, weightKg: Float, nowMs: Long) {
+    private suspend fun persistDay(date: String, steps: Long, stepGoal: Int, nowMs: Long) {
         val total = steps.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-        val calories = StepBaselineCalculator.caloriesFor(total, weightKg)
-        val distance = StepBaselineCalculator.distanceKmFor(total, weightKg)
+        val calories = StepBaselineCalculator.caloriesFor(total)
+        val distance = StepBaselineCalculator.distanceKmFor(total)
         val minutes = StepBaselineCalculator.activeMinutesFor(total)
 
         val existing = dailyStatsDao.getStatsForDateOnce(date)
@@ -192,7 +225,8 @@ class StepLedger @Inject constructor(
                     caloriesBurned = calories,
                     distanceKm = distance,
                     activeMinutes = minutes,
-                    lastSyncTime = nowMs
+                    lastSyncTime = nowMs,
+                    stepGoal = if (existing.stepGoal > 0) existing.stepGoal else stepGoal
                 )
             )
         } else {
@@ -203,14 +237,14 @@ class StepLedger @Inject constructor(
                     caloriesBurned = calories,
                     distanceKm = distance,
                     activeMinutes = minutes,
-                    lastSyncTime = nowMs
+                    lastSyncTime = nowMs,
+                    stepGoal = stepGoal
                 )
             )
         }
     }
 
     private companion object {
-        const val DEFAULT_WEIGHT_KG = 70f
         const val DEFAULT_STEP_GOAL = 8000
     }
 }

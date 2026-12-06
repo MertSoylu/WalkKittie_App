@@ -55,8 +55,9 @@ import com.mert.paticat.domain.model.CatState
 import com.mert.paticat.domain.model.Dir
 import com.mert.paticat.domain.model.TileType
 import com.mert.paticat.domain.model.TrailPuzzle
+import com.mert.paticat.ui.designsystem.ButtonSize
 import com.mert.paticat.ui.designsystem.ConfettiBurst
-import com.mert.paticat.ui.designsystem.KittieTag
+import com.mert.paticat.ui.designsystem.KittieButton
 import com.mert.paticat.ui.designsystem.LivingCat
 import com.mert.paticat.ui.designsystem.PaperBackground
 import com.mert.paticat.ui.designsystem.RollingNumber
@@ -93,21 +94,31 @@ fun TrailScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMod
     val c = Kittie.colors
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val puzzle = remember { TrailPuzzle.generate(viewModel.puzzleSeed()) }
+
+    var practiceRound by remember { mutableIntStateOf(0) }
+    val isPractice = practiceRound > 0
+    val puzzle = remember(practiceRound) {
+        TrailPuzzle.generate(if (isPractice) viewModel.puzzleSeed(practiceRound * 97L + 13L) else viewModel.puzzleSeed())
+    }
     val n = puzzle.size
-    val rot = remember { mutableStateListOf<Int>().apply { addAll(puzzle.initialRotations.toList()) } }
-    val angles = remember { List(n * n) { Animatable(puzzle.initialRotations[it] * 90f) } }
-    var moves by remember { mutableIntStateOf(0) }
-    var solved by remember { mutableStateOf(false) }
-    val lit by remember { derivedStateOf { litCells(puzzle, rot) } }
+    val rot = remember(practiceRound) { mutableStateListOf<Int>().apply { addAll(puzzle.initialRotations.toList()) } }
+    val angles = remember(practiceRound) { List(n * n) { Animatable(puzzle.initialRotations[it] * 90f) } }
+    var moves by remember(practiceRound) { mutableIntStateOf(0) }
+    var solved by remember(practiceRound) { mutableStateOf(false) }
+    var earnedRewardThisSolve by remember(practiceRound) { mutableStateOf(false) }
+    val lit by remember(practiceRound) { derivedStateOf { litCells(puzzle, rot) } }
     val litSet = lit.toSet()
 
-    // celebration: tiles pulse one by one along the path
-    val wave = remember { Animatable(-1f) }
-    LaunchedEffect(solved) {
+    val showAlreadyDoneCard = !isPractice && s.puzzleSolvedToday && !solved
+
+    val wave = remember(practiceRound) { Animatable(-1f) }
+    LaunchedEffect(solved, practiceRound) {
         if (!solved) return@LaunchedEffect
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        viewModel.puzzleSolved(moves)
+        // Capture whether today's reward is about to be claimed BEFORE DataStore flips puzzleSolvedToday!
+        val claimingDaily = !isPractice && !s.puzzleSolvedToday
+        earnedRewardThisSolve = claimingDaily
+        viewModel.puzzleSolved(moves, practice = isPractice)
         wave.animateTo(lit.size + 3f, tween(110 * (lit.size + 3)))
     }
 
@@ -120,55 +131,96 @@ fun TrailScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMod
             ActivityTopBar(onBack, s.tokens, s.coins)
             Spacer(Modifier.height(14.dp))
             Text(stringResource(R.string.act_trail), style = MaterialTheme.typography.headlineMedium, color = c.ink)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                RollingNumber(moves, MaterialTheme.typography.titleMedium, c.inkSoft)
-                Text(" " + stringResource(R.string.trail_moves, moves).substringAfter(' '), style = MaterialTheme.typography.titleMedium, color = c.inkSoft)
+            if (!showAlreadyDoneCard) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RollingNumber(moves, MaterialTheme.typography.titleMedium, c.inkSoft)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.trail_moves_label), style = MaterialTheme.typography.titleMedium, color = c.inkSoft)
+                }
             }
             Spacer(Modifier.height(16.dp))
 
-            StickerSurface(Modifier.fillMaxWidth().aspectRatio(1f).dropIn(1), color = c.mint, contentPadding = PaddingValues(10.dp)) {
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (r in 0 until n) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (col in 0 until n) {
-                            val i = r * n + col
-                            val order = lit.indexOf(i)
-                            val pulse = if (solved && order >= 0) (1f - kotlin.math.abs(wave.value - order).coerceAtMost(1f)) else 0f
-                            Tile(
-                                type = puzzle.tiles[i],
-                                angle = angles[i].value,
-                                lit = i in litSet,
-                                pulse = pulse,
-                                start = i == 0, end = i == n * n - 1,
-                                modifier = Modifier.weight(1f).fillMaxSize(),
-                                onTap = {
-                                    if (solved || puzzle.tiles[i] == TileType.EMPTY) return@Tile
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    rot[i] = (rot[i] + 1) % 4
-                                    moves++
-                                    val target = angles[i].targetValue + 90f
-                                    scope.launch { angles[i].animateTo(target, Motion.jelly()) }
-                                    if (puzzle.isSolved(rot.toIntArray())) scope.launch { delay(260); solved = true }
-                                }
-                            )
+            if (showAlreadyDoneCard) {
+                Spacer(Modifier.weight(0.5f))
+                StickerSurface(Modifier.fillMaxWidth().dropIn(1), color = c.butter, contentPadding = PaddingValues(24.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        LivingCat(CatState.EXCITED, 90, size = 150.dp, hatId = s.equippedHatId, hearts = true, bumpKey = 1L)
+                        Spacer(Modifier.height(12.dp))
+                        Text(stringResource(R.string.trail_already), style = MaterialTheme.typography.titleMedium, color = c.ink, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(18.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            KittieButton(stringResource(R.string.trail_practice), { practiceRound++ }, Modifier.weight(1f), color = c.card, size = ButtonSize.Medium)
+                            KittieButton(stringResource(R.string.walk_done), onBack, Modifier.weight(1f), size = ButtonSize.Medium)
                         }
                     }
                 }
-            }
+                Spacer(Modifier.weight(1f))
+            } else {
+                StickerSurface(Modifier.fillMaxWidth().aspectRatio(1f).dropIn(1), color = c.mint, contentPadding = PaddingValues(10.dp)) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        for (r in 0 until n) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (col in 0 until n) {
+                                val i = r * n + col
+                                val order = lit.indexOf(i)
+                                val pulse = if (solved && order >= 0) (1f - kotlin.math.abs(wave.value - order).coerceAtMost(1f)) else 0f
+                                Tile(
+                                    type = puzzle.tiles[i],
+                                    angle = angles[i].value,
+                                    lit = i in litSet,
+                                    pulse = pulse,
+                                    start = i == 0,
+                                    end = i == n * n - 1,
+                                    modifier = Modifier.weight(1f).fillMaxSize(),
+                                    onTap = {
+                                        if (solved || puzzle.tiles[i] == TileType.EMPTY) return@Tile
+                                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        viewModel.playPop()
+                                        rot[i] = (rot[i] + 1) % 4
+                                        moves++
+                                        val target = angles[i].targetValue + 90f
+                                        scope.launch { angles[i].animateTo(target, Motion.jelly()) }
+                                        if (puzzle.isSolved(rot.toIntArray())) scope.launch { delay(260); solved = true }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
 
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LivingCat(if (solved) CatState.EXCITED else CatState.HAPPY, 80, size = 110.dp, hearts = solved, bumpKey = if (solved) 1L else 0L)
-                    Spacer(Modifier.width(10.dp))
-                    StickerSurface(contentPadding = PaddingValues(14.dp), color = if (solved) c.butter else c.card) {
-                        Text(
-                            when {
-                                solved && !s.puzzleSolvedToday -> stringResource(R.string.trail_solved) + "\n" + stringResource(R.string.trail_reward_today)
-                                solved || s.puzzleSolvedToday -> if (solved) stringResource(R.string.trail_solved) else stringResource(R.string.trail_already)
-                                else -> stringResource(R.string.trail_hint)
-                            },
-                            style = MaterialTheme.typography.titleSmall, color = c.ink, textAlign = TextAlign.Start
-                        )
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LivingCat(
+                                state = if (solved) CatState.EXCITED else CatState.HAPPY,
+                                hunger = 80,
+                                size = 104.dp,
+                                hatId = s.equippedHatId,
+                                hearts = solved,
+                                bumpKey = if (solved) 1L else 0L
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            StickerSurface(Modifier.weight(1f), contentPadding = PaddingValues(14.dp), color = if (solved) c.butter else c.card) {
+                                Text(
+                                    when {
+                                        solved && earnedRewardThisSolve ->
+                                            stringResource(R.string.trail_solved) + "\n" + stringResource(R.string.trail_reward_today, ActivitiesViewModel.TRAIL_REWARD)
+                                        solved -> stringResource(R.string.trail_solved)
+                                        else -> stringResource(R.string.trail_hint)
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.ink,
+                                    textAlign = TextAlign.Start
+                                )
+                            }
+                        }
+                        if (solved) {
+                            Spacer(Modifier.height(12.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                KittieButton(stringResource(R.string.trail_practice), { practiceRound++ }, Modifier.weight(1f), color = c.card, size = ButtonSize.Medium)
+                                KittieButton(stringResource(R.string.walk_done), onBack, Modifier.weight(1f), size = ButtonSize.Medium)
+                            }
+                        }
                     }
                 }
             }
@@ -177,7 +229,7 @@ fun TrailScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMod
     }
 }
 
-/** One stone tile; the path is drawn in base orientation and the whole canvas rotates with spring overshoot. */
+/** One stone tile; includes clear left entry stub on cell 0 and right exit stub on the final cell. */
 @Composable
 private fun Tile(
     type: TileType, angle: Float, lit: Boolean, pulse: Float, start: Boolean, end: Boolean,
@@ -203,10 +255,29 @@ private fun Tile(
                 drawRoundRect(Color.White.copy(alpha = 0.25f), Offset.Zero, size, r)
                 for (k in 0..2) drawCircle(c.ink.copy(alpha = 0.12f), size.width * 0.06f, Offset(size.width * (0.3f + k * 0.2f), size.height * (0.35f + (k % 2) * 0.3f)))
             }
-            if (start) drawPaw(Offset(size.width * 0.18f, size.height * 0.2f), size.width * 0.22f, c.ink.copy(alpha = 0.6f))
+            if (start) {
+                // Entry arrow stub on the LEFT edge so players see the exact entry side
+                val cy = size.height / 2f
+                val arrow = Path().apply {
+                    moveTo(0f, cy - 6.dp.toPx())
+                    lineTo(7.dp.toPx(), cy)
+                    lineTo(0f, cy + 6.dp.toPx())
+                    close()
+                }
+                drawPath(arrow, c.tangerine)
+                drawPaw(Offset(size.width * 0.22f, size.height * 0.2f), size.width * 0.20f, c.ink.copy(alpha = 0.65f))
+            }
             if (end) {
-                // little house marker at the exit
-                val hx = size.width * 0.82f; val hy = size.height * 0.2f; val hs = size.width * 0.13f
+                // Exit arrow stub on the RIGHT edge + little house marker
+                val cy = size.height / 2f
+                val arrow = Path().apply {
+                    moveTo(size.width - 7.dp.toPx(), cy - 6.dp.toPx())
+                    lineTo(size.width, cy)
+                    lineTo(size.width - 7.dp.toPx(), cy + 6.dp.toPx())
+                    close()
+                }
+                drawPath(arrow, c.blush)
+                val hx = size.width * 0.80f; val hy = size.height * 0.2f; val hs = size.width * 0.13f
                 drawPath(Path().apply { moveTo(hx - hs, hy); lineTo(hx, hy - hs); lineTo(hx + hs, hy); close() }, c.blush)
                 drawRect(c.blush, Offset(hx - hs * 0.7f, hy), Size(hs * 1.4f, hs))
             }

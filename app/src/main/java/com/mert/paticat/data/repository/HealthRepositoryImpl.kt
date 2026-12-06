@@ -40,6 +40,14 @@ class HealthRepositoryImpl @Inject constructor(
         ).map { list -> list.map { it.toDomain() } }
     }
 
+    override fun getAllStats(): Flow<List<DailyStats>> {
+        return dailyStatsDao.getAllStats().map { list -> list.map { it.toDomain() } }
+    }
+
+    override fun getTotalSteps(): Flow<Long> = dailyStatsDao.getTotalSteps()
+
+    override fun getActiveDayCount(): Flow<Int> = dailyStatsDao.getActiveDayCount()
+
     override suspend fun updateSteps(steps: Int) {
         val existing = dailyStatsDao.getStatsForDateOnce(today)
         if (existing != null) {

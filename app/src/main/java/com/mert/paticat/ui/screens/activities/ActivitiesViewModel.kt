@@ -3,11 +3,14 @@ package com.mert.paticat.ui.screens.activities
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.FishCatalog
 import com.mert.paticat.domain.model.FishSpecies
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.FishLogRepository
+import com.mert.paticat.utils.SoundEffect
+import com.mert.paticat.utils.SoundManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,19 +27,17 @@ import javax.inject.Inject
 class ActivitiesViewModel @Inject constructor(
     private val catRepository: CatRepository,
     private val fishLogRepository: FishLogRepository,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val soundManager: SoundManager
 ) : ViewModel() {
 
-    /**
-     * Eagerly collected so [spendToken] can read the current token count synchronously
-     * even before any screen subscribes.
-     */
     val uiState: StateFlow<ActivitiesUiState> = combine(
         catRepository.getCat(),
         fishLogRepository.observeFishLog(),
         userPreferencesRepository.trailSolvedDate,
-        userPreferencesRepository.fireflyBest
-    ) { cat, fishLog, solvedDate, fireflyBest ->
+        userPreferencesRepository.fireflyBest,
+        userPreferencesRepository.fireflyGoldEarnedToday
+    ) { cat, fishLog, solvedDate, fireflyBest, fireflyEarned ->
         val today = LocalDate.now()
         ActivitiesUiState(
             tokens = cat.playTokens,
@@ -44,23 +45,21 @@ class ActivitiesViewModel @Inject constructor(
             catName = cat.name,
             catState = cat.state,
             hunger = cat.hunger,
+            equippedHatId = cat.equippedHatId,
             fishLog = fishLog,
             puzzleDay = today,
             puzzleSolvedToday = solvedDate == today.toString(),
-            fireflyBest = fireflyBest
+            fireflyBest = fireflyBest,
+            fireflyGoldRemaining = (EconomyConfig.FIREFLY_DAILY_GOLD_CAP - fireflyEarned).coerceAtLeast(0)
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ActivitiesUiState())
 
-    /** Casts launched by [spendToken] whose token write may not yet be visible in [uiState]. */
     private var pendingCasts = 0
 
-    /**
-     * Spends one play token for a fishing cast. Returns false when no token is left.
-     * The check counts casts still in flight, so rapid taps cannot cast without a token.
-     */
     fun spendToken(): Boolean {
         if (uiState.value.tokens - pendingCasts <= 0) return false
         pendingCasts++
+        soundManager.play(SoundEffect.SPLASH)
         viewModelScope.launch {
             try {
                 catRepository.spendPlayToken()
@@ -71,34 +70,40 @@ class ActivitiesViewModel @Inject constructor(
         return true
     }
 
-    /** Draws a fish by rarity weight. Nothing is stored until the player keeps, sells or feeds it. */
     fun rollFish(): FishSpecies = FishCatalog.roll()
 
-    /** Adds one caught fish of species [id] to the log and to the held count. */
-    fun keepFish(id: String) {
+    /**
+     * Immediately persists a newly reeled fish into the Lake Log (count += 1) so it is never lost
+     * if the user sells, feeds, or exits the screen.
+     */
+    fun recordCatch(id: String) {
+        soundManager.play(SoundEffect.CELEBRATE)
         viewModelScope.launch { fishLogRepository.keepFish(id) }
     }
 
     /** Sells one held fish of species [id] for its coin value. */
     fun sellFish(id: String) {
+        soundManager.play(SoundEffect.COIN)
         viewModelScope.launch { fishLogRepository.sellFish(id) }
     }
 
-    /** Feeds one held fish of species [id] to the cat. Refused by the repository when the cat is full. */
+    /** Feeds one held fish of species [id] to the cat. Refused when the cat is already full. */
     fun feedFish(id: String) {
         val species = FishCatalog.byId(id) ?: return
+        soundManager.play(SoundEffect.FEED)
         viewModelScope.launch {
-            // Apply pending decay before hunger changes so earlier hours are not charged to the fed amount.
             catRepository.markUserInteraction()
             fishLogRepository.feedFish(species)
         }
     }
 
-    /** Seed for today's trail puzzle. Same value all day, different each day. */
-    fun puzzleSeed(): Long = LocalDate.now().toEpochDay() * PUZZLE_SEED_MULTIPLIER + PUZZLE_SEED_SALT
+    fun puzzleSeed(offset: Long = 0L): Long =
+        (LocalDate.now().toEpochDay() + offset) * PUZZLE_SEED_MULTIPLIER + PUZZLE_SEED_SALT
 
-    /** Pays the trail reward once per day. [moves] is recorded in the economy note only. */
-    fun puzzleSolved(moves: Int) {
+    /** Pays the trail reward once per day. */
+    fun puzzleSolved(moves: Int, practice: Boolean = false) {
+        soundManager.play(SoundEffect.CELEBRATE)
+        if (practice) return
         viewModelScope.launch {
             if (userPreferencesRepository.claimTrailReward(LocalDate.now())) {
                 catRepository.addCoins(TRAIL_REWARD, EconomySource.ACTIVITY_REWARD, "trail_daily:$moves")
@@ -106,32 +111,67 @@ class ActivitiesViewModel @Inject constructor(
         }
     }
 
-    /** Coins are score / 5, capped per run. The best score is kept. */
-    fun fireflyFinished(score: Int) {
+    /**
+     * Finalizes a Firefly run. Enforces [EconomyConfig.FIREFLY_DAILY_GOLD_CAP] so Firefly
+     * complements walking instead of breaking the economy.
+     */
+    fun fireflyFinished(score: Int, onResult: (coinsGranted: Int, isNewBest: Boolean) -> Unit) {
         viewModelScope.launch {
-            userPreferencesRepository.updateFireflyBest(score)
-            val coins = (score / 5).coerceIn(0, FIREFLY_MAX_REWARD)
-            if (coins > 0) catRepository.addCoins(coins, EconomySource.ACTIVITY_REWARD, "firefly")
+            val isNewBest = userPreferencesRepository.updateFireflyBest(score)
+            val rawCoins = (score / 5).coerceIn(0, FIREFLY_MAX_PER_RUN)
+            val granted = userPreferencesRepository.claimFireflyCoins(
+                today = LocalDate.now(),
+                requested = rawCoins,
+                dailyCap = EconomyConfig.FIREFLY_DAILY_GOLD_CAP
+            )
+            if (granted > 0) {
+                catRepository.addCoins(granted, EconomySource.ACTIVITY_REWARD, "firefly")
+                soundManager.play(SoundEffect.COIN)
+            }
+            if (isNewBest) soundManager.play(SoundEffect.CELEBRATE)
+            onResult(granted, isNewBest)
         }
     }
 
-    /** Raises mood by [minutes], capped at [PURR_MOOD_CAP]. Coins are 2 per full 5 minutes. */
+    fun playPop() = soundManager.play(SoundEffect.POP)
+    fun playSoftReject() = soundManager.play(SoundEffect.SOFT_REJECT)
+    fun startPurrLoop() = soundManager.startPurrLoop()
+    fun stopPurrLoop() = soundManager.stopPurrLoop()
+
+    /** Computes Purr Break mood and coin rewards (including fair credit for 3-minute breaks). */
+    fun purrRewardFor(minutes: Int): Pair<Int, Int> {
+        if (minutes <= 0) return 0 to 0
+        val mood = minOf(minutes * 2, PURR_MOOD_CAP)
+        val coins = when {
+            minutes >= 10 -> 8
+            minutes >= 5 -> 4
+            minutes >= 3 -> 2
+            else -> 1
+        }
+        return mood to coins
+    }
+
     fun purrFinished(minutes: Int) {
-        if (minutes <= 0) return
+        val (mood, coins) = purrRewardFor(minutes)
+        if (mood <= 0 && coins <= 0) return
+        soundManager.play(SoundEffect.CELEBRATE)
         viewModelScope.launch {
-            // Apply pending decay before mood changes so earlier hours are not charged to the gain.
             catRepository.markUserInteraction()
-            catRepository.updateMood(minOf(minutes, PURR_MOOD_CAP))
-            val coins = minutes / 5 * 2
+            if (mood > 0) catRepository.updateMood(mood)
             if (coins > 0) catRepository.addCoins(coins, EconomySource.ACTIVITY_REWARD, "purr")
         }
     }
 
-    private companion object {
+    override fun onCleared() {
+        stopPurrLoop()
+        super.onCleared()
+    }
+
+    companion object {
         const val TRAIL_REWARD = 15
-        const val FIREFLY_MAX_REWARD = 20
+        const val FIREFLY_MAX_PER_RUN = 15
         const val PURR_MOOD_CAP = 25
-        const val PUZZLE_SEED_MULTIPLIER = 1_000_003L
-        const val PUZZLE_SEED_SALT = 0x5EEDL
+        private const val PUZZLE_SEED_MULTIPLIER = 1_000_003L
+        private const val PUZZLE_SEED_SALT = 0x5EEDL
     }
 }

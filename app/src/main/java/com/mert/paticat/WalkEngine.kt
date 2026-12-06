@@ -60,8 +60,8 @@ object WalkTempo {
     /** Coins are tracked in units of 1/10 of a step-rate coin to keep the multipliers exact. */
     const val COIN_UNITS = EconomyConfig.STEPS_PER_COIN * 10L
 
-    /** Longest gap a single tick may account for, so a delayed ticker (Doze) does not invent time. */
-    const val MAX_TICK_GAP_MS = 5_000L
+    /** Longest gap a single tick may account for, surviving short Doze delays without inventing huge gaps. */
+    const val MAX_TICK_GAP_MS = 30_000L
 
     fun tierFor(cadence: Int): TempoTier = when {
         cadence > CAPPED_ABOVE_CADENCE -> TempoTier.CAPPED
@@ -102,7 +102,6 @@ data class WalkCounters(
 class WalkEngine(
     val startTimeMs: Long,
     val targetMin: Int?,
-    val weightKg: Float,
     nowMs: Long,
     counters: WalkCounters = WalkCounters(),
     paused: Boolean = false
@@ -114,7 +113,7 @@ class WalkEngine(
         private set
 
     private var lastTickMs: Long = nowMs
-    private val window = CadenceWindow()
+    private val window = CadenceWindow(windowMs = 12_000L)
 
     /** Accounts walking time since the previous tick. Paused time is not counted. */
     fun tick(nowMs: Long) {
@@ -174,8 +173,8 @@ class WalkEngine(
         tier = currentTier(nowMs),
         briskSec = (counters.briskMs / 1000L).toInt(),
         coins = counters.coins,
-        distanceKm = StepBaselineCalculator.distanceKmFor(counters.steps, weightKg),
-        calories = StepBaselineCalculator.caloriesFor(counters.steps, weightKg)
+        distanceKm = StepBaselineCalculator.distanceKmFor(counters.steps),
+        calories = StepBaselineCalculator.caloriesFor(counters.steps)
     )
 
     /** Final numbers for the summary screen. Flushes the time since the last tick first. */
@@ -186,8 +185,8 @@ class WalkEngine(
         return WalkSummary(
             durationSec = durationSec,
             steps = c.steps,
-            distanceKm = StepBaselineCalculator.distanceKmFor(c.steps, weightKg),
-            calories = StepBaselineCalculator.caloriesFor(c.steps, weightKg),
+            distanceKm = StepBaselineCalculator.distanceKmFor(c.steps),
+            calories = StepBaselineCalculator.caloriesFor(c.steps),
             avgCadence = if (c.activeMs > 0L) (c.steps * 60_000L / c.activeMs).toInt() else 0,
             briskSec = (c.briskMs / 1000L).toInt(),
             coinsEarned = c.coins,
@@ -219,7 +218,6 @@ class WalkEngine(
             FORMAT_VERSION,
             startTimeMs,
             targetMin ?: NO_TARGET,
-            weightKg,
             c.activeMs,
             c.briskMs,
             c.fastMs,
@@ -230,29 +228,36 @@ class WalkEngine(
     }
 
     companion object {
-        private const val FORMAT_VERSION = "v1"
+        private const val FORMAT_VERSION = "v2"
         private const val SEPARATOR = ","
         private const val NO_TARGET = -1
-        private const val FIELD_COUNT = 10
+        private const val FIELD_COUNT = 9
+
+        // v1 also stored body weight at index 3; it is skipped so a walk in progress survives the update.
+        private const val LEGACY_FORMAT_VERSION = "v1"
+        private const val LEGACY_FIELD_COUNT = 10
 
         /** Restores a walk from [encode] output. The restored walk is paused at [nowMs]. Null if unreadable. */
         fun decode(encoded: String, nowMs: Long): WalkEngine? {
-            val parts = encoded.split(SEPARATOR)
-            if (parts.size != FIELD_COUNT || parts[0] != FORMAT_VERSION) return null
+            val raw = encoded.split(SEPARATOR)
+            val parts = when {
+                raw.size == FIELD_COUNT && raw[0] == FORMAT_VERSION -> raw
+                raw.size == LEGACY_FIELD_COUNT && raw[0] == LEGACY_FORMAT_VERSION -> raw.filterIndexed { i, _ -> i != 3 }
+                else -> return null
+            }
             return try {
                 val target = parts[2].toInt()
                 WalkEngine(
                     startTimeMs = parts[1].toLong(),
                     targetMin = if (target == NO_TARGET) null else target,
-                    weightKg = parts[3].toFloat(),
                     nowMs = nowMs,
                     counters = WalkCounters(
-                        activeMs = parts[4].toLong(),
-                        briskMs = parts[5].toLong(),
-                        fastMs = parts[6].toLong(),
-                        steps = parts[7].toInt(),
-                        coins = parts[8].toInt(),
-                        coinRemainder = parts[9].toLong()
+                        activeMs = parts[3].toLong(),
+                        briskMs = parts[4].toLong(),
+                        fastMs = parts[5].toLong(),
+                        steps = parts[6].toInt(),
+                        coins = parts[7].toInt(),
+                        coinRemainder = parts[8].toLong()
                     ),
                     paused = true
                 )

@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 
 /**
  * Room entity for the cat. Single row, always id = 1.
- * Column defaults must match the SQL defaults in MIGRATION_16_17.
+ * Column defaults must match the SQL defaults in MIGRATION_17_18.
  */
 @Entity(tableName = "cat_state")
 data class CatEntity(
@@ -21,7 +21,6 @@ data class CatEntity(
     @ColumnInfo(defaultValue = "0")
     val playTokens: Int = 3,
     val equippedHatId: String? = null,
-    val equippedCollarId: String? = null,
     @ColumnInfo(defaultValue = "'scene_cushion'")
     val equippedSceneId: String = "scene_cushion"
 )

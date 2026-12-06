@@ -1,22 +1,33 @@
 package com.mert.paticat
 
+import android.content.Intent
 import android.os.Bundle
 import android.util.Log
-import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dagger.hilt.android.AndroidEntryPoint
 import androidx.activity.result.contract.ActivityResultContracts
-import javax.inject.Inject
-import com.google.android.ump.ConsentRequestParameters
-import com.google.android.ump.UserMessagingPlatform
+import androidx.activity.viewModels
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.mert.paticat.data.local.preferences.ThemeMode
+import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.ui.designsystem.LocalCatCoat
+import com.mert.paticat.ui.screens.main.MainScreen
+import com.mert.paticat.ui.theme.LocalDistanceUnit
+import com.mert.paticat.ui.theme.LocalReducedMotion
+import com.mert.paticat.ui.theme.NoOpHapticFeedback
+import com.mert.paticat.ui.theme.WalkkittieTheme
+import com.mert.paticat.ui.theme.isReducedMotionEnabled
+import com.mert.paticat.update.InAppUpdateManager
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.mert.paticat.update.InAppUpdateManager
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
@@ -26,75 +37,107 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var stepCounterManager: StepCounterManager
 
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        if (permissions[android.Manifest.permission.ACTIVITY_RECOGNITION] == true) {
-            // Permission granted, start step counting explicitly
-            stepCounterManager.startStepCounting()
-        }
-    }
+    @Inject
+    lateinit var userPreferencesRepository: UserPreferencesRepository
 
-    // In-App Update
     private lateinit var inAppUpdateManager: InAppUpdateManager
 
     private val updateResultLauncher = registerForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        if (result.resultCode != RESULT_OK) {
-            Log.w("InAppUpdate", "Update flow cancelled or failed, resultCode: ${result.resultCode}")
+        if (result.resultCode == RESULT_CANCELED) {
+            inAppUpdateManager.onDeclined()
+        } else if (result.resultCode != RESULT_OK) {
+            Log.w("InAppUpdate", "Update flow failed, resultCode: ${result.resultCode}")
         }
     }
-
-    @Inject
-    lateinit var userPreferencesRepository: com.mert.paticat.data.local.preferences.UserPreferencesRepository
-
-    @Inject
-    lateinit var adManager: com.mert.paticat.data.ads.AdManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        // Initialize In-App Update Manager
         inAppUpdateManager = InAppUpdateManager(this, updateResultLauncher)
-        inAppUpdateManager.checkForUpdate()
+        handleDeepLinkIntent(intent)
 
-        // Sync Locale from DataStore
         lifecycleScope.launch {
+            // Sync Locale from DataStore
             val isLanguageSelected = userPreferencesRepository.isLanguageSelected.first()
             if (isLanguageSelected) {
                 val savedLanguage = userPreferencesRepository.localeLanguage.first()
                 val currentAppLocales = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
                 val currentLang = if (!currentAppLocales.isEmpty) currentAppLocales.get(0)?.language else null
-
                 if (savedLanguage != currentLang) {
                     val appLocale = androidx.core.os.LocaleListCompat.forLanguageTags(savedLanguage)
                     androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(appLocale)
                 }
             }
+
+            // Defer permissions and update prompts until after onboarding so
+            // brand-new users meet their cat first with zero cold-launch popup bombardment.
+            val onboarded = userPreferencesRepository.isOnboardingCompleted.first()
+            if (onboarded) {
+                stepCounterManager.initStepCounting()
+                inAppUpdateManager.checkForUpdate()
+            }
         }
 
-        // Request necessary permissions on start
-        checkPermissions()
-
-        // GDPR Consent (UMP) — ad initialization handled by AdManager.initialize() in Application class
-        requestConsentInfoUpdate()
+        val reducedMotion = isReducedMotionEnabled()
 
         setContent {
-            val isDarkMode by viewModel.isDarkMode.collectAsStateWithLifecycle()
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val catCoat by viewModel.catCoat.collectAsStateWithLifecycle()
-            com.mert.paticat.ui.theme.WalkkittieTheme(darkTheme = isDarkMode) {
-                androidx.compose.runtime.CompositionLocalProvider(com.mert.paticat.ui.designsystem.LocalCatCoat provides catCoat) {
-                    com.mert.paticat.ui.screens.main.MainScreen()
+            val hapticsEnabled by viewModel.hapticsEnabled.collectAsStateWithLifecycle()
+            val distanceUnit by viewModel.distanceUnit.collectAsStateWithLifecycle()
+            val updateReady by inAppUpdateManager.updateDownloaded.collectAsStateWithLifecycle()
+
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (themeMode) {
+                ThemeMode.SYSTEM -> systemDark
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            val currentHaptic = LocalHapticFeedback.current
+
+            WalkkittieTheme(darkTheme = darkTheme) {
+                CompositionLocalProvider(
+                    LocalCatCoat provides catCoat,
+                    LocalDistanceUnit provides distanceUnit,
+                    LocalReducedMotion provides reducedMotion,
+                    LocalHapticFeedback provides if (hapticsEnabled) currentHaptic else NoOpHapticFeedback
+                ) {
+                    MainScreen(
+                        viewModel = viewModel,
+                        updateDownloaded = updateReady,
+                        onInstallUpdate = { inAppUpdateManager.completeUpdate() },
+                        onDismissUpdate = { inAppUpdateManager.dismissBanner() }
+                    )
                 }
             }
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLinkIntent(intent)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        stepCounterManager.setAppVisible(true)
+    }
+
+    override fun onStop() {
+        stepCounterManager.setAppVisible(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         inAppUpdateManager.onResume()
+        lifecycleScope.launch {
+            userPreferencesRepository.recordAppOpened()
+        }
     }
 
     override fun onDestroy() {
@@ -102,50 +145,15 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun checkPermissions() {
-        val permissions = stepCounterManager.getRequiredPermissions()
-        if (permissions.isNotEmpty()) {
-            val missingPermissions = permissions.filter {
-                androidx.core.content.ContextCompat.checkSelfPermission(this, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            }
-            if (missingPermissions.isNotEmpty()) {
-                requestPermissionLauncher.launch(missingPermissions.toTypedArray())
-            } else {
-                // Permissions already granted, initialize service if enabled
-                stepCounterManager.initStepCounting()
-            }
-        } else {
-            // No permissions needed (old Android), initialize service if enabled
-            stepCounterManager.initStepCounting()
+    private fun handleDeepLinkIntent(intent: Intent?) {
+        val target = intent?.getStringExtra(EXTRA_DEEP_LINK)
+        if (!target.isNullOrBlank()) {
+            viewModel.setDeepLink(target)
+            intent.removeExtra(EXTRA_DEEP_LINK)
         }
     }
 
-    private fun requestConsentInfoUpdate() {
-        val params = ConsentRequestParameters.Builder().build()
-        val consentInformation = UserMessagingPlatform.getConsentInformation(this)
-
-        consentInformation.requestConsentInfoUpdate(
-            this,
-            params,
-            {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) { loadAndShowError ->
-                    if (loadAndShowError != null && BuildConfig.DEBUG) {
-                        android.util.Log.w("AdMob", "${loadAndShowError.errorCode}: ${loadAndShowError.message}")
-                    }
-                    if (consentInformation.canRequestAds()) {
-                        adManager.initialize()
-                    }
-                }
-            },
-            { requestConsentError ->
-                if (BuildConfig.DEBUG) {
-                    android.util.Log.w("AdMob", "${requestConsentError.errorCode}: ${requestConsentError.message}")
-                }
-            }
-        )
-        // Returning users: consent already given in a prior session
-        if (consentInformation.canRequestAds()) {
-            adManager.initialize()
-        }
+    companion object {
+        const val EXTRA_DEEP_LINK = "extra_deep_link"
     }
 }

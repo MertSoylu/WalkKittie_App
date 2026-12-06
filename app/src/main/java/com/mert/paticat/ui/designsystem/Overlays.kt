@@ -1,15 +1,16 @@
 package com.mert.paticat.ui.designsystem
 
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.RatingBar
 import android.widget.TextView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,12 +53,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import com.google.android.gms.ads.nativead.NativeAd
-import com.google.android.gms.ads.nativead.NativeAdView
 import com.mert.paticat.R
 import com.mert.paticat.ui.theme.Kittie
 import com.mert.paticat.ui.theme.Motion
@@ -71,17 +74,20 @@ fun KittieToastHost(toast: ToastData?, modifier: Modifier = Modifier) {
     var visible by remember { mutableStateOf(false) }
     var current by remember { mutableStateOf(toast) }
     LaunchedEffect(toast?.id) {
-        if (toast == null) return@LaunchedEffect
+        if (toast == null) {
+            visible = false
+            return@LaunchedEffect
+        }
         current = toast
         visible = true
-        delay(1900)
+        delay(2100)
         visible = false
     }
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(Motion.slide) { -it * 2 } + scaleIn(Motion.pop(), 0.7f) + fadeIn(),
         exit = slideOutVertically(Motion.fade(220)) { -it * 2 } + fadeOut(Motion.fade(200)),
-        modifier = modifier
+        modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         val t = current ?: return@AnimatedVisibility
         StickerSurface(color = t.color ?: c.butter, corner = 22.dp, elevation = 4.dp, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
@@ -101,7 +107,7 @@ fun KittieToastHost(toast: ToastData?, modifier: Modifier = Modifier) {
 fun KittieSheet(
     onDismiss: () -> Unit,
     sheetState: SheetState,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Kittie.colors
     ModalBottomSheet(
@@ -124,16 +130,26 @@ fun KittieSheet(
     )
 }
 
-/** Sticker dialog shell with a pop-in. */
+/** Sticker dialog shell with optional [title] header and pop-in animation. */
 @Composable
-fun KittieDialog(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun KittieDialog(
+    onDismiss: () -> Unit,
+    title: String? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
     val c = Kittie.colors
     Dialog(onDismissRequest = onDismiss) {
         var shown by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { shown = true }
         AnimatedVisibility(shown, enter = scaleIn(Motion.pop(), 0.8f) + fadeIn(Motion.fade(160))) {
             StickerSurface(color = c.paper, corner = 30.dp, elevation = 6.dp, contentPadding = PaddingValues(22.dp)) {
-                Column(content = content)
+                Column {
+                    if (!title.isNullOrBlank()) {
+                        Text(title, style = MaterialTheme.typography.headlineSmall, color = c.ink)
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    content()
+                }
             }
         }
     }
@@ -146,25 +162,49 @@ fun TextInputDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
     numeric: Boolean = false,
+    allowEmpty: Boolean = false,
     maxLength: Int = 20,
+    validator: ((String) -> String?)? = null,
 ) {
     val c = Kittie.colors
     var value by remember { mutableStateOf(initial) }
+    var error by remember { mutableStateOf<String?>(null) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(150); runCatching { focus.requestFocus() } }
-    KittieDialog(onDismiss) {
+    KittieDialog(onDismiss = onDismiss) {
         Text(title, style = MaterialTheme.typography.headlineSmall, color = c.ink)
         Spacer(Modifier.height(16.dp))
         KittieTextField(
             value = value,
-            onValueChange = { v -> value = (if (numeric) v.filter { it.isDigit() || it == '.' } else v).take(maxLength) },
+            onValueChange = { v ->
+                error = null
+                value = (if (numeric) v.filter { it.isDigit() || it == '.' || it == ',' } else v).take(maxLength)
+            },
             numeric = numeric,
             modifier = Modifier.fillMaxWidth().focusRequester(focus)
         )
+        if (error != null) {
+            Spacer(Modifier.height(6.dp))
+            Text(error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = c.blush)
+        }
         Spacer(Modifier.height(20.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             KittieButton(stringResource(R.string.ui_cancel), onDismiss, Modifier.weight(1f), color = c.card, size = ButtonSize.Medium)
-            KittieButton(stringResource(R.string.ui_save), { onConfirm(value.trim()) }, Modifier.weight(1f), enabled = value.isNotBlank(), size = ButtonSize.Medium)
+            KittieButton(
+                stringResource(R.string.ui_save),
+                onClick = {
+                    val cleaned = value.trim().replace(',', '.')
+                    val err = validator?.invoke(cleaned)
+                    if (err != null) {
+                        error = err
+                    } else {
+                        onConfirm(cleaned)
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                enabled = allowEmpty || value.isNotBlank(),
+                size = ButtonSize.Medium
+            )
         }
     }
 }
@@ -195,72 +235,4 @@ fun KittieTextField(
         ),
         modifier = modifier.border(0.dp, Color.Transparent)
     )
-}
-
-/** Native ad in a sticker frame. The AdMob view binding is unchanged from the previous release. */
-@Composable
-fun NativeAdCard(nativeAd: NativeAd?, modifier: Modifier = Modifier) {
-    if (nativeAd == null) return
-    val c = Kittie.colors
-    val textColor = c.ink.toArgb()
-    val secondary = c.inkSoft.toArgb()
-    val cta = c.tangerine.toArgb()
-    val ctaText = c.onAccent.toArgb()
-    val surface = c.card.toArgb()
-    StickerSurface(modifier.fillMaxWidth(), corner = 26.dp, contentPadding = PaddingValues(12.dp)) {
-        Column {
-            KittieTag(stringResource(R.string.ui_ad_label), color = c.paperDeep)
-            Spacer(Modifier.height(8.dp))
-            AndroidView(
-                modifier = Modifier.fillMaxWidth(),
-                factory = { ctx ->
-                    (LayoutInflater.from(ctx).inflate(R.layout.ad_unified_home, null) as NativeAdView).also {
-                        populateNativeAdView(nativeAd, it, textColor, secondary, cta, ctaText, surface)
-                    }
-                },
-                update = { populateNativeAdView(nativeAd, it, textColor, secondary, cta, ctaText, surface) }
-            )
-        }
-    }
-}
-
-private fun populateNativeAdView(
-    nativeAd: NativeAd, adView: NativeAdView,
-    textColor: Int, secondaryTextColor: Int, ctaColor: Int, ctaTextColor: Int, surfaceColor: Int,
-) {
-    adView.setBackgroundColor(surfaceColor)
-    adView.mediaView = adView.findViewById(R.id.ad_media)
-    adView.headlineView = adView.findViewById(R.id.ad_headline)
-    adView.bodyView = adView.findViewById(R.id.ad_body)
-    adView.callToActionView = adView.findViewById(R.id.ad_call_to_action)
-    adView.iconView = adView.findViewById(R.id.ad_app_icon)
-    adView.starRatingView = adView.findViewById(R.id.ad_stars)
-    adView.advertiserView = adView.findViewById(R.id.ad_advertiser)
-
-    (adView.headlineView as TextView).apply { text = nativeAd.headline; setTextColor(textColor) }
-    nativeAd.mediaContent?.let { adView.mediaView?.setMediaContent(it) }
-
-    if (nativeAd.body == null) adView.bodyView?.visibility = View.INVISIBLE
-    else {
-        adView.bodyView?.visibility = View.VISIBLE
-        (adView.bodyView as TextView).apply { text = nativeAd.body; setTextColor(secondaryTextColor) }
-    }
-    if (nativeAd.callToAction == null) adView.callToActionView?.visibility = View.INVISIBLE
-    else {
-        adView.callToActionView?.visibility = View.VISIBLE
-        (adView.callToActionView as Button).apply {
-            text = nativeAd.callToAction; setTextColor(ctaTextColor); setBackgroundColor(ctaColor)
-        }
-    }
-    if (nativeAd.icon == null) adView.iconView?.visibility = View.GONE
-    else {
-        (adView.iconView as ImageView).setImageDrawable(nativeAd.icon?.drawable)
-        adView.iconView?.visibility = View.VISIBLE
-    }
-    if (nativeAd.advertiser == null) adView.advertiserView?.visibility = View.INVISIBLE
-    else {
-        (adView.advertiserView as TextView).apply { text = nativeAd.advertiser; setTextColor(secondaryTextColor) }
-        adView.advertiserView?.visibility = View.VISIBLE
-    }
-    adView.setNativeAd(nativeAd)
 }

@@ -15,10 +15,6 @@ class CosmeticCatalogTest {
             byCategory[CosmeticCategory.HAT]
         )
         assertEquals(
-            listOf("collar_red_scarf", "collar_bell", "collar_bowtie", "collar_bandana"),
-            byCategory[CosmeticCategory.COLLAR]
-        )
-        assertEquals(
             listOf("scene_cushion", "scene_forest_camp", "scene_rainy_window", "scene_pier_sunset", "scene_night_terrace"),
             byCategory[CosmeticCategory.SCENE]
         )

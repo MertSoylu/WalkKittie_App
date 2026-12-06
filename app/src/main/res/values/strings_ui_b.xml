@@ -2,13 +2,9 @@
 <resources>
     <!-- Cosmetics -->
     <string name="cos_hat_explorer">Kâşif şapkası</string>
-    <string name="cos_hat_beanie">Yün bere</string>
+    <string name="cos_hat_beanie">Ressam beresi</string>
     <string name="cos_hat_straw">Hasır şapka</string>
     <string name="cos_hat_leaf_crown">Yaprak taç</string>
-    <string name="cos_collar_red_scarf">Kırmızı fular</string>
-    <string name="cos_collar_bell">Çıngıraklı tasma</string>
-    <string name="cos_collar_bowtie">Papyon</string>
-    <string name="cos_collar_bandana">Kamp bandanası</string>
     <string name="cos_scene_cushion">Güneşli minder</string>
     <string name="cos_scene_forest_camp">Orman kampı</string>
     <string name="cos_scene_rainy_window">Yağmurlu pencere</string>
@@ -31,7 +27,7 @@
 
     <!-- Walk -->
     <string name="walk_cta">Yürüyüşe çık</string>
-    <string name="walk_cta_body">Tempolu yürü, 2 kata kadar altın kazan.</string>
+    <string name="walk_cta_body">Tempolu yürü, 2 kata kadar altın ve pati jetonu kazan.</string>
     <string name="walk_active_bar">Yürüyüş sürüyor · %1$s</string>
     <string name="walk_pick_title">Ne kadar yürüyelim?</string>
     <string name="walk_pick_free">Serbest</string>
@@ -40,9 +36,13 @@
     <string name="walk_pause">Duraklat</string>
     <string name="walk_resume">Devam</string>
     <string name="walk_finish">Bitir</string>
+    <string name="walk_hold_finish">Basılı tut: Bitir</string>
+    <string name="walk_hold_hint">Bitirmek için düğmeye 1 saniye basılı tut.</string>
+    <string name="walk_discard">Yürüyüşü iptal et</string>
     <string name="walk_cadence">adım/dk</string>
     <string name="walk_steps">adım</string>
     <string name="walk_left">%1$s kaldı</string>
+    <string name="walk_target_done">Hedef süre tamam!</string>
     <string name="walk_tier_easy">Rahat tempo</string>
     <string name="walk_tier_brisk">Tempolu!</string>
     <string name="walk_tier_fast">Süper pati!</string>
@@ -54,78 +54,237 @@
     <string name="walk_summary_avg">Ort. tempo</string>
     <string name="walk_duration">Süre</string>
     <string name="walk_summary_tokens">+%1$d pati jetonu</string>
-    <string name="walk_summary_hint">500 adımı geçen yürüyüşler pati jetonu kazandırır.</string>
+    <string name="walk_summary_hint">500+ adımda +1 jeton, 5 dk Süper pati temposunda +1 ekstra jeton!</string>
     <string name="walk_done">Süper</string>
+    <string name="walk_share_text">%1$s ile %2$s adım yürüdüm (%3$s %4$s, %5$s)! #WalkKittie</string>
     <string name="walk_sessions_title">Son yürüyüşler</string>
+    <string name="walk_delete_title">Yürüyüş silinsin mi?</string>
+    <string name="walk_delete_body">Bu yürüyüş kaydı geçmişten kaldırılacak.</string>
     <string name="walk_need_sensor">Bu cihazda adım sensörü yok.</string>
+    <string name="walk_need_permission">Yürüyüş adımlarını saymak için aktivite izni ver.</string>
 
     <!-- Cat extras -->
     <string name="cat_wardrobe">Gardırop</string>
     <string name="cat_play">Vakit geçir</string>
     <string name="shop_tab_food">Mama</string>
-    <string name="shop_tab_collection">Koleksiyon</string>
+    <string name="shop_buy_and_feed">Al ve besle</string>
     <string name="wardrobe_hats">Şapkalar</string>
-    <string name="wardrobe_collars">Yakalar</string>
     <string name="wardrobe_scenes">Mekânlar</string>
     <string name="wardrobe_equipped">Giyiliyor</string>
     <string name="wardrobe_wear">Giy</string>
-    <string name="wardrobe_locked_hint">Koleksiyondan satın al</string>
+    <string name="wardrobe_remove">Çıkar</string>
+    <string name="wardrobe_buy_title">%1$s alınsın mı?</string>
+    <string name="wardrobe_buy_body">%1$d altın karşılığında alınıp hemen giydirilecek.</string>
+    <string name="wardrobe_buy_confirm">Satın al · %1$d</string>
     <string name="react_cosmetic_bought">Yeni eşya koleksiyonunda!</string>
     <string name="react_equipped">Çok yakıştı!</string>
+    <string name="react_unequipped">Şapka çıkarıldı.</string>
+    <string name="pantry_overfeed_title">%1$s neredeyse tok!</string>
+    <string name="pantry_overfeed_body">Tokluğu %%%1$d. Yine de %2$s (+%3$d tokluk) vermek ister misin?</string>
+    <string name="pantry_feed_anyway">Yine de ver</string>
     <string name="tokens_label">Pati jetonu</string>
+    <string name="tokens_explain_title">Pati jetonu nasıl kazanılır?</string>
+    <string name="tokens_explain_body">500 adımı geçen her aktif yürüyüş +1 jeton, 5 dk Süper pati temposu +1 bonus jeton ve günlük adım hedefini tamamlamak +1 jeton kazandırır.</string>
+    <string name="tokens_go_walk">Yürüyüşe çık</string>
+
+    <!-- Rich cat dialogue pool -->
+    <string name="cat_idle_morning">Günaydın %1$s! Bugün patilerimiz nerelere gidecek?</string>
+    <string name="cat_idle_day">Güzel bir yürüyüş havası var, ne dersin?</string>
+    <string name="cat_idle_evening">Günün yorgunluğunu biraz mırlayarak atalım mı?</string>
+    <string name="cat_idle_night">Yıldızlar çıkmış… Birazdan şekerleme vakti.</string>
+    <string name="cat_idle_hat">Bu şapka bana çok yakışmadı mı sence?</string>
+    <string name="cat_idle_hungry">Karnımda minik bir orkestra çalıyor… Kilere baksak mı?</string>
+    <string name="cat_idle_excited">Bugün keyfim tavan! Seninle her adım harika.</string>
+    <string name="cat_pet_1">Mırrr… tam kulak arkası, bayıldım!</string>
+    <string name="cat_pet_2">Mırrr… mırrr… biraz daha lütfen!</string>
+    <string name="cat_pet_3">Pati onayı verildi! Çok mutlu oldum.</string>
+    <string name="cat_feed_dry">Kıtır kıtır! Tam atıştırmalık.</string>
+    <string name="cat_feed_canned">Nam nam! Konserve kokusuna dayanamam.</string>
+    <string name="cat_feed_tuna">Ton balığı mı?! Kuyruğum fırıldak oldu!</string>
+    <string name="cat_feed_feast">Krallara layık ziyafet! Teşekkürler %1$s!</string>
 
     <!-- Activities -->
     <string name="act_title">Vakit geçir</string>
-    <string name="act_subtitle">Yürüyüşlerden kazandığın jetonlarla oyna.</string>
+    <string name="act_subtitle">Ücretsiz mini oyunlar oyna ya da yürüyüş jetonlarınla göl kıyısına in.</string>
     <string name="act_fishing">Göl kıyısı</string>
-    <string name="act_fishing_body">Bir jetonla olta at, nadir balıkları yakala.</string>
+    <string name="act_fishing_body">1 jetonla olta at, 12 balık türünü topla veya altına çevir.</string>
     <string name="act_trail">Patika bulmacası</string>
-    <string name="act_trail_body">Taşları döndür, kediyi yuvasına ulaştır.</string>
+    <string name="act_trail_body">Taşları döndür, kediyi yuvasına ulaştır. Günde +%1$d altın!</string>
     <string name="act_firefly">Ateşböceği gecesi</string>
-    <string name="act_firefly_body">45 saniyede ışıkları topla, kozalaklardan kaç.</string>
+    <string name="act_firefly_body">%1$d saniyede ışıkları topla, kozalaklardan kaç. Günde %2$d altına kadar!</string>
     <string name="act_purr">Mırlama molası</string>
-    <string name="act_purr_body">Kedinle birlikte nefes al, dinlen.</string>
+    <string name="act_purr_body">Kedinle nefes al, mırlama eşliğinde dinlen ve keyif kazan.</string>
     <string name="act_cost_token">1 jeton</string>
     <string name="act_free">Ücretsiz</string>
-    <string name="act_daily">Günlük</string>
-    <string name="act_no_tokens">Jetonun yok. Biraz yürüyelim mi?</string>
+    <string name="act_daily">Günlük +%1$d</string>
+    <string name="act_no_tokens">Jetonun yok. 500+ adımlık yürüyüşle hemen kazan!</string>
 
     <string name="fish_cast">Olta at</string>
     <string name="fish_wait">Sabırla bekle…</string>
-    <string name="fish_bite">Vurdu! Basılı tut!</string>
-    <string name="fish_hold_hint">Basılı tutunca yükselir, bırakınca düşer. Balığı yeşil alanda tut.</string>
+    <string name="fish_bite">Vurdu! Hemen çek!</string>
+    <string name="fish_hold_hint">Ekrana basılı tutunca yükselir, bırakınca düşer. Balığı yeşil alanda tut.</string>
     <string name="fish_lost">Kaçtı! Bir dahakine…</string>
-    <string name="fish_caught">%1$s yakaladın!</string>
-    <string name="fish_keep">Deftere ekle</string>
-    <string name="fish_sell">Sat · %1$d</string>
-    <string name="fish_feed">Kedine ver</string>
+    <string name="fish_caught">%1$s yakalandı!</string>
+    <string name="fish_new_badge">YENİ TÜR!</string>
+    <string name="fish_keep">Defterde kalsın</string>
+    <string name="fish_sell">Sat · +%1$d</string>
+    <string name="fish_feed">Kedine ver · +%1$d</string>
+    <string name="fish_cat_full">Kedin şu an tok</string>
     <string name="fish_log">Göl defteri · %1$d/12</string>
+    <string name="fish_held_count">Eldeki: %1$d</string>
+    <string name="fish_leave_title">Oltayı bırakmak istiyor musun?</string>
+    <string name="fish_leave_body">Şimdi çıkarsan bu atış için harcanan jeton yanar.</string>
     <string name="fish_rarity_1">Yaygın</string>
     <string name="fish_rarity_2">Nadir</string>
     <string name="fish_rarity_3">Efsanevi</string>
 
     <string name="trail_moves">%1$d hamle</string>
+    <string name="trail_moves_label">hamle</string>
     <string name="trail_solved">Yuvaya ulaştık!</string>
-    <string name="trail_reward_today">Bugünün ödülü: +15 altın</string>
+    <string name="trail_reward_today">Bugünün ödülü: +%1$d altın</string>
     <string name="trail_already">Bugünün bulmacasını çözdün. Yarın yenisi var!</string>
-    <string name="trail_hint">Bir taşa dokunarak döndür.</string>
+    <string name="trail_practice">Alıştırma oyna</string>
+    <string name="trail_hint">Sol girişten sağdaki yuvaya yol açmak için taşlara dokun.</string>
 
     <string name="firefly_score">Skor %1$d</string>
     <string name="firefly_best">Rekor %1$d</string>
+    <string name="firefly_new_best">Yeni rekor!</string>
     <string name="firefly_start">Başla</string>
     <string name="firefly_again">Tekrar</string>
     <string name="firefly_over">Gece bitti!</string>
     <string name="firefly_reward">+%1$d altın</string>
+    <string name="firefly_cap_left">Bugün kazanılabilecek: %1$d altın</string>
+    <string name="firefly_cap_done">Günlük altın limiti doldu — rekor için oynayabilirsin!</string>
+    <string name="firefly_legend">Işık +1 · Altın ışık +3 · Kozalak -3</string>
 
     <string name="purr_pick">Ne kadar dinlenelim?</string>
     <string name="purr_inhale">Nefes al</string>
     <string name="purr_exhale">Nefes ver</string>
     <string name="purr_done">Dinlendik. Kedin çok mutlu!</string>
+    <string name="purr_reward_summary">+%1$d keyif · +%2$d altın</string>
     <string name="purr_stop">Bitir</string>
+    <string name="purr_leave_title">Molayı bitirelim mi?</string>
+    <string name="purr_leave_body">Tamamlanan dakikaların ödülü kedine eklenecek.</string>
+
     <string name="wardrobe_coats">Kürk</string>
     <string name="coat_orange">Turuncu tekir</string>
     <string name="coat_tuxedo">Smokin</string>
     <string name="coat_silver">Gümüş tekir</string>
-    <string name="coat_calico">Calico</string>
+    <string name="coat_calico">Üç renkli</string>
     <string name="coat_siamese">Siyam</string>
+
+    <!-- Day-1 Welcome Checklist -->
+    <string name="welcome_title">İlk gün macerası</string>
+    <string name="welcome_step_feed">%1$s\'yi kilerdeki mamayla besle</string>
+    <string name="welcome_step_walk">İlk 100 adımını at veya kısa yürüyüş yap</string>
+    <string name="welcome_step_widget">Ana ekrana kedi widget\'ı ekle</string>
+    <string name="welcome_claim">Ödülü al · +%1$d altın</string>
+    <string name="welcome_progress">%1$d/3 tamamlandı</string>
+
+    <!-- Daily Mini Goal -->
+    <string name="mini_goal_kicker">GÜNÜN MİNİK HEDEFİ</string>
+    <string name="mini_goal_steps_3k">Bugün 3.000 adım at</string>
+    <string name="mini_goal_walk">Bugün 1 aktif yürüyüş tamamla</string>
+    <string name="mini_goal_trail">Günün patika bulmacasını çöz</string>
+    <string name="mini_goal_half_goal">Günlük hedefinin yarısına ulaş</string>
+    <string name="mini_goal_claim">Ödülü al · +%1$d</string>
+    <string name="mini_goal_done">Bugünkü minik hedef tamam!</string>
+
+    <!-- Streak Freeze (Pati Kalkanı) -->
+    <string name="freeze_title">Pati kalkanı</string>
+    <string name="freeze_count">%1$d kalkan</string>
+    <string name="freeze_desc">Hedefi kaçırdığın bir günde serini otomatik korur. Her hafta 1 ücretsiz kalkan kazanırsın (en fazla 3).</string>
+    <string name="freeze_buy">Kalkan al · %1$d altın</string>
+    <string name="freeze_max">Kalkan stoğu dolu</string>
+    <string name="freeze_bought">Pati kalkanı eklendi!</string>
+
+    <!-- Bond & Sticker Album (Hatıra Defteri) -->
+    <string name="bond_tier_1">Yeni arkadaş</string>
+    <string name="bond_tier_2">Yürüyüş ortağı</string>
+    <string name="bond_tier_3">Can yoldaşı</string>
+    <string name="bond_tier_4">Ruh ikizi</string>
+    <string name="album_title">Hatıra defteri</string>
+    <string name="album_progress">%1$d/%2$d hatıra</string>
+    <string name="sticker_first_steps">İlk adımlar</string>
+    <string name="sticker_first_steps_desc">Toplam 1.000 adım at</string>
+    <string name="sticker_first_walk">İlk yürüyüş</string>
+    <string name="sticker_first_walk_desc">İlk aktif yürüyüşünü tamamla</string>
+    <string name="sticker_10k_day">10.000 kulübü</string>
+    <string name="sticker_10k_day_desc">Bir günde 10.000 adım at</string>
+    <string name="sticker_streak_7">Haftalık seri</string>
+    <string name="sticker_streak_7_desc">7 gün üst üste hedefi tamamla</string>
+    <string name="sticker_streak_30">Ayın şampiyonu</string>
+    <string name="sticker_streak_30_desc">30 gün üst üste hedefi tamamla</string>
+    <string name="sticker_50km">Uzun yolcu</string>
+    <string name="sticker_50km_desc">Toplam 50 km yürü</string>
+    <string name="sticker_fish_6">Göl kâşifi</string>
+    <string name="sticker_fish_6_desc">6 farklı balık türü keşfet</string>
+    <string name="sticker_fish_12">Büyük balıkçı</string>
+    <string name="sticker_fish_12_desc">12 balık türünün tamamını keşfet</string>
+
+    <!-- History extras -->
+    <string name="history_empty_title">Yolculuk bugün başlıyor!</string>
+    <string name="history_empty_body">İlk yürüyüşünü yap, adımların burada rengârenk çubuklara dönüşsün.</string>
+    <string name="history_lifetime_title">Tüm zamanlar</string>
+    <string name="history_lifetime_steps">%1$s adım · %2$s %3$s</string>
+    <string name="history_prev_period">Önceki</string>
+    <string name="history_next_period">Sonraki</string>
+
+    <!-- Widget & Review gentle prompts -->
+    <string name="widget_prompt_title">Kedini ana ekranına ekle</string>
+    <string name="widget_prompt_body">Adımlarını ve kedinin keyfini uygulamayı açmadan gör.</string>
+    <string name="widget_prompt_add">Widget ekle</string>
+    <string name="widget_prompt_later">Sonra</string>
+    <string name="widget_added_toast">Ana ekranına widget isteği gönderildi!</string>
+    <string name="widget_unsupported_toast">Ana ekranına uzun basıp Widget\'lar bölümünden WalkKittie\'yi ekleyebilirsin.</string>
+    <string name="review_prompt_title">WalkKittie ile yürümek keyifli mi?</string>
+    <string name="review_prompt_body">Kısa bir değerlendirmen uygulamayı geliştirmemize çok yardımcı olur.</string>
+    <string name="review_prompt_yes">Değerlendir</string>
+    <string name="review_prompt_no">Şimdi değil</string>
+    <string name="ui_onb_name_wait">Psst… adın ne?</string>
+    <string name="ui_onb_name_greet">Memnun oldum, %1$s!</string>
+    <string name="goal_equiv">≈ %1$s %2$s · ≈ %3$d dk yürüyüş</string>
+    <string name="widget_card_label">Kedi kartı</string>
+    <string name="widget_ring_label">Adım halkası</string>
+    <string name="widget_scene_label">Kedinin köşesi</string>
+    <string name="widget_ring_desc">Bugünkü adımların bir halkada, ortada kedin.</string>
+    <string name="widget_scene_desc">Kedin kendi sahnesinde, aklından geçenleri söylüyor.</string>
+    <string name="widget_feed">Besle</string>
+    <string name="widget_walk_short">Yürü</string>
+    <string name="widget_steps_unit">adım</string>
+    <string name="widget_mood_sleepy">Uykulu</string>
+    <string name="widget_line_happy">Keyfim yerinde, sen nasılsın?</string>
+    <string name="widget_line_excited">Enerjim tavan, hadi yürüyelim!</string>
+    <string name="widget_line_hungry">Karnım guruldadı… mama var mı?</string>
+    <string name="widget_line_sad">Biraz yürüyüşe ne dersin?</string>
+    <string name="widget_line_sleepy">Zzz… biraz kestiriyorum.</string>
+    <string name="widget_line_steps_left">Hedefe %1$s adım kaldı</string>
+    <string name="widget_line_goal_done">Hedef tamam, harikasın!</string>
+    <string name="widget_line_no_steps">Bugünün ilk adımını bekliyorum</string>
+    <string name="widget_line_stats">Tokluk %%%1$d · Keyif %%%2$d</string>
+    <string name="notif_steps_title">%1$s adım · %%%2$d</string>
+    <string name="notif_steps_left">Hedefe %1$s adım kaldı · %2$s seni bekliyor</string>
+    <string name="notif_steps_done">Hedef tamam! %1$s seninle gurur duyuyor</string>
+    <string name="notif_steps_none">%1$s bugünün ilk adımını bekliyor</string>
+    <string name="notif_walk_title">%1$s ile yürüyüş</string>
+    <string name="notif_walk_text">%1$s · %2$s adım · %3$d altın</string>
+
+    <!-- Privacy policy (Settings) -->
+    <string name="privacy_updated">Son güncelleme: 6 Aralık 2026</string>
+    <string name="privacy_t1">Verilerin cihazında kalır</string>
+    <string name="privacy_t2">Adım sayımı ve izinler</string>
+    <string name="privacy_t3">Reklam ve izleme yok</string>
+    <string name="privacy_t4">Yedekleme</string>
+    <string name="privacy_t5">Google Play hizmetleri</string>
+    <string name="privacy_t6">Verilerini silmek</string>
+    <string name="privacy_t7">Çocuklar</string>
+    <string name="privacy_t8">İletişim</string>
+    <string name="privacy_b1">WalkKittie hesap istemez ve sunucuya veri göndermez. Adımların, kedinin ilerlemesi, yürüyüş geçmişin, ayarların ve verdiğin isim yalnızca bu cihazda saklanır.</string>
+    <string name="privacy_b2">\"Fiziksel aktivite\" izni yalnızca telefonunun adım sensöründen adım saymak için kullanılır. Konumunu kullanmayız. Adım verilerin satılmaz, paylaşılmaz ve cihazdan çıkmaz. Bildirim izni; adım sayacı, yürüyüş ve kedi hatırlatmaları içindir.</string>
+    <string name="privacy_b3">Uygulamada reklam, analiz, takip veya üçüncü taraf veri toplama aracı yoktur.</string>
+    <string name="privacy_b4">Android\'in yedekleme özelliği açıksa ilerlemen, Google hesabına şifreli olarak yedeklenebilir ve yeni telefonuna taşınabilir. Bunu sistem ayarlarından kapatabilirsin.</string>
+    <string name="privacy_b5">Yeni sürümler için Google Play Uygulama İçi Güncelleme kullanılır. Bu işlem Google Play tarafından yürütülür ve Google\'ın gizlilik politikasına tabidir.</string>
+    <string name="privacy_b6">Ayarlar → Tüm verileri sıfırla ile ya da uygulamayı kaldırarak tüm verilerini kalıcı olarak silebilirsin.</string>
+    <string name="privacy_b7">WalkKittie hiçbir yaştan kişisel veri toplamaz.</string>
+    <string name="privacy_b8">Soruların için Google Play sayfasındaki geliştirici iletişim adresinden bize yazabilirsin. Bu politika değişirse güncel hâli burada yer alır.</string>
 </resources>

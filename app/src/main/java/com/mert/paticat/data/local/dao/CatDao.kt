@@ -57,9 +57,6 @@ interface CatDao {
     @Query("UPDATE cat_state SET equippedHatId = :cosmeticId WHERE id = 1")
     suspend fun setEquippedHat(cosmeticId: String?)
 
-    @Query("UPDATE cat_state SET equippedCollarId = :cosmeticId WHERE id = 1")
-    suspend fun setEquippedCollar(cosmeticId: String?)
-
     @Query("UPDATE cat_state SET equippedSceneId = :cosmeticId WHERE id = 1")
     suspend fun setEquippedScene(cosmeticId: String)
 }

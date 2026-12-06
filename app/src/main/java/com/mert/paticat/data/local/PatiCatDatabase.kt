@@ -17,7 +17,7 @@ import com.mert.paticat.data.local.entity.*
         WalkSessionEntity::class,
         UnlockedItemEntity::class
     ],
-    version = 17, // Version 17: cat play tokens + equipped cosmetics, walk_sessions, unlocked_items
+    version = 19, // Version 19: drop body weight from user_profile
     exportSchema = false
 )
 abstract class PatiCatDatabase : RoomDatabase() {
@@ -221,6 +221,60 @@ abstract class PatiCatDatabase : RoomDatabase() {
                         "count INTEGER NOT NULL" +
                         ")"
                 )
+            }
+        }
+
+        val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Remove unused equippedCollarId column from cat_state
+                database.execSQL(
+                    "CREATE TABLE cat_state_new (" +
+                        "id INTEGER NOT NULL PRIMARY KEY, " +
+                        "name TEXT NOT NULL, " +
+                        "hunger INTEGER NOT NULL, " +
+                        "mood INTEGER NOT NULL, " +
+                        "coins INTEGER NOT NULL, " +
+                        "lastUpdated INTEGER NOT NULL, " +
+                        "lastInteractionTime INTEGER NOT NULL, " +
+                        "playTokens INTEGER NOT NULL DEFAULT 0, " +
+                        "equippedHatId TEXT, " +
+                        "equippedSceneId TEXT NOT NULL DEFAULT 'scene_cushion'" +
+                        ")"
+                )
+                database.execSQL(
+                    "INSERT INTO cat_state_new (" +
+                        "id, name, hunger, mood, coins, lastUpdated, lastInteractionTime, " +
+                        "playTokens, equippedHatId, equippedSceneId" +
+                        ") SELECT id, name, hunger, mood, coins, lastUpdated, lastInteractionTime, " +
+                        "playTokens, equippedHatId, equippedSceneId FROM cat_state"
+                )
+                database.execSQL("DROP TABLE cat_state")
+                database.execSQL("ALTER TABLE cat_state_new RENAME TO cat_state")
+
+                // Persist per-day stepGoal snapshot so raising the goal doesn't erase past wins
+                database.execSQL("ALTER TABLE daily_stats ADD COLUMN stepGoal INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // Body weight is no longer collected; rebuild user_profile without it (DROP COLUMN needs API 34+).
+                database.execSQL(
+                    "CREATE TABLE user_profile_new (" +
+                        "id INTEGER NOT NULL PRIMARY KEY, " +
+                        "name TEXT NOT NULL, " +
+                        "gender TEXT NOT NULL, " +
+                        "dailyStepGoal INTEGER NOT NULL, " +
+                        "currentStreak INTEGER NOT NULL, " +
+                        "longestStreak INTEGER NOT NULL" +
+                        ")"
+                )
+                database.execSQL(
+                    "INSERT INTO user_profile_new (id, name, gender, dailyStepGoal, currentStreak, longestStreak) " +
+                        "SELECT id, name, gender, dailyStepGoal, currentStreak, longestStreak FROM user_profile"
+                )
+                database.execSQL("DROP TABLE user_profile")
+                database.execSQL("ALTER TABLE user_profile_new RENAME TO user_profile")
             }
         }
 

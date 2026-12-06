@@ -3,40 +3,41 @@
     <string name="app_name">WalkKittie</string>
 
     <!-- Shop -->
-    <string name="shop_item_dry_food">Dry Food</string>
-    <string name="shop_item_canned_food">Canned</string>
+    <string name="shop_item_dry_food">Dry food</string>
+    <string name="shop_item_canned_food">Canned food</string>
     <string name="shop_item_tuna">Tuna</string>
-    <string name="shop_item_premium_feast">Premium Feast</string>
+    <string name="shop_item_premium_feast">Premium feast</string>
 
     <!-- Notifications -->
     <string name="notif_channel_steps_name">WalkKittie Step Counter</string>
-    <string name="notif_steps_content">%1$d steps • %2$d kcal</string>
-    <string name="notif_channel_goals_name">Goals</string>
-    <string name="notif_channel_goals_desc">Sends a notification when daily goal is reached</string>
-    <string name="notif_goal_achieved_title">🎉 GOAL ACHIEVED!</string>
-    <string name="notif_goal_achieved_text">You reached your daily step goal! Your cat is very happy! 😺</string>
+    <string name="notif_steps_content">%1$s / %2$s steps</string>
+    <string name="notif_channel_goals_name">Daily goals &amp; streaks</string>
+    <string name="notif_channel_goals_desc">Gentle reminders when you hit your goal or your streak needs a hand</string>
+    <string name="notif_goal_achieved_title">%1$s is thrilled!</string>
+    <string name="notif_goal_achieved_text">You reached your daily step goal. +%1$d gold and +1 paw token are waiting!</string>
 
-    <string name="notif_channel_cat_status_name">Cat Status</string>
-    <string name="notif_channel_cat_status_desc">Cat hunger and wake up notifications</string>
-    <string name="notif_cat_hungry_title">I\'m Hungry! 😿</string>
-    <string name="notif_cat_hungry_text">I\'m starving, please feed me!</string>
-    <string name="notif_cat_woke_up_title">Good Morning! ☀️</string>
-    <string name="notif_cat_woke_up_text">I woke up, let\'s play! ⚡</string>
+    <string name="notif_channel_cat_status_name">Cat care</string>
+    <string name="notif_channel_cat_status_desc">Gentle reminders when your cat gets hungry</string>
+    <string name="notif_cat_hungry_title">%1$s is waiting by the bowl</string>
+    <string name="notif_cat_hungry_text">%1$s has a rumbling tummy and misses you.</string>
+    <string name="notif_streak_risk_title">Keep your %1$d-day streak alive</string>
+    <string name="notif_streak_risk_text">Just %2$s steps left to finish today\'s goal with %1$s.</string>
 
-    <!-- Hardcoded string fixes -->
-    <string name="notif_water_channel_name">Water Reminder</string>
-    <string name="notif_water_channel_desc">Daily water drinking reminders</string>
-    <string name="notif_water_app_title">WalkKittie 🐱</string>
+    <!-- Walk notification actions -->
+    <string name="notif_walk_pause">Pause</string>
+    <string name="notif_walk_resume">Resume</string>
+    <string name="notif_walk_finish">Finish</string>
 
     <!-- In-App Update -->
-    <string name="update_downloaded">Update downloaded!</string>
+    <string name="update_downloaded">Update ready to install!</string>
     <string name="update_install">Install</string>
 
     <!-- Home screen widget -->
-    <string name="widget_mood_happy">Happy</string>
-    <string name="widget_mood_excited">Excited</string>
+    <string name="widget_description">Keep your cat and daily step progress right on your home screen.</string>
+    <string name="widget_mood_happy">Content</string>
+    <string name="widget_mood_excited">Thrilled</string>
     <string name="widget_mood_hungry">Hungry</string>
-    <string name="widget_mood_sad">Sad</string>
-    <string name="widget_steps_format">%1$d / %2$d steps</string>
+    <string name="widget_mood_sad">A bit sulky</string>
+    <string name="widget_steps_format">%1$s / %2$s steps</string>
     <string name="widget_fullness_format">Fullness %1$d%%</string>
 </resources>

@@ -15,4 +15,10 @@ interface WalkSessionRepository {
 
     /** Live version of [recent]. */
     fun observeRecent(limit: Int): Flow<List<WalkSession>>
+
+    /** Live total number of recorded walks. */
+    fun observeCount(): Flow<Int>
+
+    /** Deletes a recorded walk by row id. */
+    suspend fun delete(id: Long)
 }

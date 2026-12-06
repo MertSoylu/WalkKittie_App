@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_ink">#1E4148</color>
+    <color name="widget_line">#1E4148</color>
+    <color name="widget_bubble">#FFFDF7</color>
+</resources>

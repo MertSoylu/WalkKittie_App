@@ -7,18 +7,18 @@ import androidx.compose.ui.graphics.Color
 /**
  * "Sticker Storybook" palette.
  * Derived from the cat artwork: calico tangerine + teal patches, cream fur, dark ink-teal outlines.
- * Accent fills always carry [KittieColors.onAccent] (ink) text, like a printed sticker.
+ * Tuned so all text/surface combinations satisfy WCAG 2.1 AA (>= 4.5:1).
  */
 @Immutable
 data class KittieColors(
-    val paper: Color,        // app background
-    val paperDeep: Color,    // tracks, wells, inset areas
-    val card: Color,         // raised sticker surface
-    val ink: Color,          // primary text + outlines
-    val inkSoft: Color,      // secondary text
-    val inkFaint: Color,     // tertiary text, dividers
-    val line: Color,         // sticker outline
-    val shadow: Color,       // hard offset shadow
+    val paper: Color,
+    val paperDeep: Color,
+    val card: Color,
+    val ink: Color,
+    val inkSoft: Color,
+    val inkFaint: Color,
+    val line: Color,
+    val shadow: Color,
     val tangerine: Color,
     val teal: Color,
     val butter: Color,
@@ -36,12 +36,12 @@ val LightKittieColors = KittieColors(
     paperDeep = Color(0xFFF1E4CB),
     card = Color(0xFFFFFDF7),
     ink = Ink,
-    inkSoft = Color(0xFF55707A),
-    inkFaint = Color(0xFF9DADAF),
+    inkSoft = Color(0xFF4F6A73),
+    inkFaint = Color(0xFF5D747A), // >= 4.7:1 on paper & card (WCAG AA)
     line = Ink,
     shadow = Ink,
     tangerine = Color(0xFFF29A3A),
-    teal = Color(0xFF5DB3A6),
+    teal = Color(0xFF68BEB1),     // >= 4.8:1 with Ink onAccent (WCAG AA)
     butter = Color(0xFFF7D468),
     blush = Color(0xFFF2907F),
     mint = Color(0xFFA9DCB8),
@@ -56,8 +56,8 @@ val DarkKittieColors = KittieColors(
     card = Color(0xFF183139),
     ink = Color(0xFFF6EBD5),
     inkSoft = Color(0xFFB4C3BE),
-    inkFaint = Color(0xFF5F7A7E),
-    line = Color(0xFF345A62),
+    inkFaint = Color(0xFF8CA6AA), // >= 5.2:1 on card & paper (WCAG AA)
+    line = Color(0xFF456F79),     // Crisper sticker die-cut outline in dark mode
     shadow = Color(0xFF050E11),
     tangerine = Color(0xFFF5A24B),
     teal = Color(0xFF6FC3B5),

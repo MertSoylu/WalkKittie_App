@@ -39,15 +39,15 @@ Clean Architecture + MVVM. Flow: Room/DataStore → Repository (`data/repository
 ## Key Conventions
 
 ### Room
-- Schema version **17**, `exportSchema = false`. Every schema change needs a named migration in the `PatiCatDatabase` companion: `val MIGRATION_X_Y = object : Migration(X, Y) { … }`, registered in `DatabaseModule`.
+- Schema version **19**, `exportSchema = false`. Every schema change needs a named migration in the `PatiCatDatabase` companion: `val MIGRATION_X_Y = object : Migration(X, Y) { … }`, registered in `DatabaseModule`.
 - `CatEntity` is single-row (always `id = 1`).
 - `EconomyEventEntity` must stay **index-free**: `MIGRATION_16_17` drops the legacy indices; adding `@Index` back makes Room's validation crash on upgrade.
 
 ### Strings
 - UI strings in `res/values/` (Turkish, default) and `res/values-en/`; add both. Newer feature strings live in `strings_ui_b.xml`.
 
-### Secrets & Config
-- AdMob IDs (`ADMOB_APP_ID`, `NATIVE_AD_ID`, `FOOD_AD_ID`, optional `DEBUG_*` overrides) come from `local.properties` into `BuildConfig` / `manifestPlaceholders`; never hardcode.
+### Ads & Privacy
+- No ads, analytics or network SDKs (AdMob/UMP removed in 2.0; the app has no INTERNET permission). Adding any SDK that collects data means updating the in-app policy (`privacy_t*`/`privacy_b*` strings), `docs/privacy-policy.html` and the Play Data safety form.
 
 ### Dependency Versions
 - All library versions in `gradle/libs.versions.toml`; update only there. Exception: WorkManager + hilt-work are declared inline in `app/build.gradle.kts` — keep them there.

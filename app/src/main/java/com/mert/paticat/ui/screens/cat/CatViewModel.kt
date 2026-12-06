@@ -4,11 +4,8 @@ import android.app.Activity
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.android.gms.ads.AdError
-import com.google.android.gms.ads.FullScreenContentCallback
-import com.google.android.gms.ads.rewarded.RewardedAd
-import com.mert.paticat.data.ads.AdManager
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.domain.model.BondTier
 import com.mert.paticat.domain.model.CatCoat
 import com.mert.paticat.domain.model.CosmeticCatalog
 import com.mert.paticat.domain.model.CosmeticCategory
@@ -17,8 +14,11 @@ import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.ShopItem
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.CosmeticRepository
+import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.ShopRepository
+import com.mert.paticat.utils.SoundEffect
 import com.mert.paticat.utils.SoundManager
+import com.mert.paticat.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,29 +37,35 @@ class CatViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val catRepository: CatRepository,
     private val shopRepository: ShopRepository,
+    private val healthRepository: HealthRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
-    private val adManager: AdManager,
-    private val cosmeticRepository: CosmeticRepository
+    private val cosmeticRepository: CosmeticRepository,
+    private val soundManager: SoundManager
 ) : ViewModel() {
-
-    private val soundManager = SoundManager(context)
 
     private val reactionState = MutableStateFlow(ReactionState())
 
-    /** True while a rewarded ad is loading or showing. Only touched on the main thread. */
-    private var adInProgress = false
+    private val metaFlow = combine(
+        userPreferencesRepository.userName,
+        userPreferencesRepository.streakFreezeCount,
+        healthRepository.getTotalSteps(),
+        healthRepository.getActiveDayCount()
+    ) { userName, freezes, totalSteps, activeDays ->
+        MetaData(userName, freezes, BondTier.forProgress(totalSteps, activeDays))
+    }
 
     val uiState: StateFlow<CatUiState> = combine(
         catRepository.getCat(),
         shopRepository.getInventory(),
-        userPreferencesRepository.goldAdsWatchedToday,
-        reactionState,
+        combine(reactionState, metaFlow) { r, m -> r to m },
         cosmeticRepository.observeOwned()
-    ) { cat, inventory, adsWatched, reaction, ownedCosmetics ->
+    ) { cat, inventory, (reaction, meta), ownedCosmetics ->
         CatUiState(
             isLoading = false,
+            userName = meta.userName,
             catName = cat.name,
             catState = cat.state,
+            bondTier = meta.bondTier,
             hunger = cat.hunger,
             mood = cat.mood,
             coins = cat.coins,
@@ -75,12 +81,12 @@ class CatViewModel @Inject constructor(
                     isFull = owned >= EconomyConfig.MAX_INVENTORY_PER_ITEM
                 )
             },
-            adsLeftToday = (EconomyConfig.DAILY_GOLD_AD_LIMIT - adsWatched).coerceAtLeast(0),
+            streakFreezes = meta.freezes,
             reaction = reaction.reaction,
             reactionId = reaction.reactionId,
+            lastFedItemId = reaction.lastFedItemId,
             playTokens = cat.playTokens,
             equippedHatId = cat.equippedHatId,
-            equippedCollarId = cat.equippedCollarId,
             sceneId = cat.equippedSceneId,
             owned = ownedCosmetics,
             cosmeticShop = CosmeticCatalog.ALL.map { cosmetic ->
@@ -89,7 +95,6 @@ class CatViewModel @Inject constructor(
                     owned = cosmetic.id in ownedCosmetics,
                     equipped = when (cosmetic.category) {
                         CosmeticCategory.HAT -> cat.equippedHatId == cosmetic.id
-                        CosmeticCategory.COLLAR -> cat.equippedCollarId == cosmetic.id
                         CosmeticCategory.SCENE -> cat.equippedSceneId == cosmetic.id
                     },
                     canAfford = cat.coins >= cosmetic.price
@@ -103,9 +108,10 @@ class CatViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CatCoat.ORANGE)
 
     fun setCoat(coat: CatCoat) {
+        soundManager.play(SoundEffect.POP)
         viewModelScope.launch {
             userPreferencesRepository.setCatCoat(coat.id)
-            com.mert.paticat.widget.WidgetUpdater.refreshFromStorage(context)
+            WidgetUpdater.refreshFromStorage(context)
             emitReaction(CatReaction.EQUIPPED)
         }
     }
@@ -117,6 +123,7 @@ class CatViewModel @Inject constructor(
                 soundManager.playPurr()
                 emitReaction(CatReaction.PURR)
             } else {
+                soundManager.play(SoundEffect.SOFT_REJECT)
                 emitReaction(CatReaction.PET_LIMIT)
             }
         }
@@ -127,12 +134,15 @@ class CatViewModel @Inject constructor(
         viewModelScope.launch {
             catRepository.markUserInteraction()
             if (catRepository.getCatOnce().hunger >= MAX_HUNGER) {
+                soundManager.play(SoundEffect.SOFT_REJECT)
                 emitReaction(CatReaction.ALREADY_FULL)
                 return@launch
             }
             if (shopRepository.feedCatWithItem(item)) {
+                userPreferencesRepository.markWelcomeFed()
+                soundManager.play(SoundEffect.FEED)
                 soundManager.playPurr()
-                emitReaction(CatReaction.YUM)
+                emitReaction(CatReaction.YUM, lastFedItemId = itemId)
             }
         }
     }
@@ -142,8 +152,10 @@ class CatViewModel @Inject constructor(
         viewModelScope.launch {
             val coinsBefore = catRepository.getCatOnce().coins
             if (shopRepository.buyFood(item)) {
+                soundManager.play(SoundEffect.COIN)
                 emitReaction(CatReaction.BOUGHT)
             } else {
+                soundManager.play(SoundEffect.SOFT_REJECT)
                 emitReaction(
                     if (coinsBefore < item.price) CatReaction.NOT_ENOUGH_GOLD else CatReaction.PANTRY_FULL
                 )
@@ -151,29 +163,73 @@ class CatViewModel @Inject constructor(
         }
     }
 
+    /** Convenience shortcut when cat is hungry: buys 1 item and feeds immediately. */
+    fun buyAndFeed(itemId: String) {
+        val item = ShopItem.getById(itemId) ?: return
+        viewModelScope.launch {
+            catRepository.markUserInteraction()
+            val cat = catRepository.getCatOnce()
+            if (cat.hunger >= MAX_HUNGER) {
+                emitReaction(CatReaction.ALREADY_FULL)
+                return@launch
+            }
+            if (cat.coins < item.price) {
+                soundManager.play(SoundEffect.SOFT_REJECT)
+                emitReaction(CatReaction.NOT_ENOUGH_GOLD)
+                return@launch
+            }
+            if (shopRepository.buyFood(item) && shopRepository.feedCatWithItem(item)) {
+                userPreferencesRepository.markWelcomeFed()
+                soundManager.play(SoundEffect.FEED)
+                soundManager.playPurr()
+                emitReaction(CatReaction.YUM, lastFedItemId = itemId)
+            }
+        }
+    }
+
+    /** Buys a Streak Freeze (Pati Kalkanı) from the shop if below cap. */
+    fun buyStreakFreeze() {
+        viewModelScope.launch {
+            val current = userPreferencesRepository.streakFreezeCount.first()
+            if (current >= UserPreferencesRepository.MAX_STREAK_FREEZES) {
+                soundManager.play(SoundEffect.SOFT_REJECT)
+                return@launch
+            }
+            val cat = catRepository.getCatOnce()
+            if (cat.coins < EconomyConfig.STREAK_FREEZE_PRICE) {
+                soundManager.play(SoundEffect.SOFT_REJECT)
+                emitReaction(CatReaction.NOT_ENOUGH_GOLD)
+                return@launch
+            }
+            catRepository.addCoins(-EconomyConfig.STREAK_FREEZE_PRICE, EconomySource.STREAK_FREEZE_PURCHASE)
+            userPreferencesRepository.addStreakFreeze(1)
+            soundManager.play(SoundEffect.CELEBRATE)
+            emitReaction(CatReaction.FREEZE_BOUGHT)
+        }
+    }
+
+    /** Buys a cosmetic and automatically puts it on the cat right away! */
     fun buyCosmetic(id: String) {
         val cosmetic = CosmeticCatalog.byId(id) ?: return
         viewModelScope.launch {
             val coinsBefore = catRepository.getCatOnce().coins
             if (cosmeticRepository.buy(id)) {
+                cosmeticRepository.equip(id)
+                soundManager.play(SoundEffect.CELEBRATE)
                 emitReaction(CatReaction.COSMETIC_BOUGHT)
             } else if (coinsBefore < cosmetic.price) {
+                soundManager.play(SoundEffect.SOFT_REJECT)
                 emitReaction(CatReaction.NOT_ENOUGH_GOLD)
             }
         }
     }
 
-    /**
-     * Puts an owned cosmetic on the cat. Equipping an item already worn takes it off (hat and collar only);
-     * scenes cannot be taken off.
-     */
     fun equip(id: String) {
         val cosmetic = CosmeticCatalog.byId(id) ?: return
         viewModelScope.launch {
             val cat = catRepository.getCatOnce()
             val wornNow = when (cosmetic.category) {
                 CosmeticCategory.HAT -> cat.equippedHatId == id
-                CosmeticCategory.COLLAR -> cat.equippedCollarId == id
                 CosmeticCategory.SCENE -> cat.equippedSceneId == id
             }
             val changed = if (wornNow) {
@@ -181,27 +237,10 @@ class CatViewModel @Inject constructor(
             } else {
                 cosmeticRepository.equip(id)
             }
-            if (changed) emitReaction(CatReaction.EQUIPPED)
-        }
-    }
-
-    fun watchAdForGold(activity: Activity) {
-        if (adInProgress) return
-        adInProgress = true
-        viewModelScope.launch {
-            val watchedToday = userPreferencesRepository.goldAdsWatchedToday.first()
-            if (watchedToday >= EconomyConfig.DAILY_GOLD_AD_LIMIT) {
-                adInProgress = false
-                return@launch
+            if (changed) {
+                soundManager.play(SoundEffect.POP)
+                emitReaction(if (wornNow) CatReaction.UNEQUIPPED else CatReaction.EQUIPPED)
             }
-            adManager.loadRewardedAd(
-                adUnitId = adManager.FOOD_AD_ID,
-                onAdLoaded = { ad -> showRewardedAd(ad, activity) },
-                onAdFailed = { _ ->
-                    adInProgress = false
-                    emitReaction(CatReaction.AD_FAILED)
-                }
-            )
         }
     }
 
@@ -209,45 +248,26 @@ class CatViewModel @Inject constructor(
         reactionState.update { it.copy(reaction = null) }
     }
 
-    private fun showRewardedAd(ad: RewardedAd, activity: Activity) {
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdFailedToShowFullScreenContent(adError: AdError) {
-                adInProgress = false
-                emitReaction(CatReaction.AD_FAILED)
-            }
-
-            override fun onAdDismissedFullScreenContent() {
-                adInProgress = false
-            }
+    private fun emitReaction(reaction: CatReaction, lastFedItemId: String? = null) {
+        reactionState.update {
+            ReactionState(
+                reaction = reaction,
+                reactionId = it.reactionId + 1,
+                lastFedItemId = lastFedItemId ?: it.lastFedItemId
+            )
         }
-        try {
-            ad.show(activity) { _ -> grantAdReward() }
-        } catch (e: Exception) {
-            adInProgress = false
-            emitReaction(CatReaction.AD_FAILED)
-        }
-    }
-
-    private fun grantAdReward() {
-        viewModelScope.launch {
-            catRepository.addCoins(EconomyConfig.GOLD_PER_AD, EconomySource.AD_REWARD, REWARD_NOTE)
-            userPreferencesRepository.incrementGoldAdsWatched()
-            emitReaction(CatReaction.AD_REWARD)
-        }
-    }
-
-    private fun emitReaction(reaction: CatReaction) {
-        reactionState.update { ReactionState(reaction = reaction, reactionId = it.reactionId + 1) }
-    }
-
-    override fun onCleared() {
-        soundManager.release()
-        super.onCleared()
     }
 
     private data class ReactionState(
         val reaction: CatReaction? = null,
-        val reactionId: Long = 0L
+        val reactionId: Long = 0L,
+        val lastFedItemId: String? = null
+    )
+
+    private data class MetaData(
+        val userName: String,
+        val freezes: Int,
+        val bondTier: BondTier
     )
 
     private companion object {

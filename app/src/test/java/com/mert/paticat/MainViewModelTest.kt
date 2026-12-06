@@ -1,10 +1,16 @@
 package com.mert.paticat
 
+import com.mert.paticat.data.local.dao.UnlockedItemDao
+import com.mert.paticat.data.local.preferences.DistanceUnit
+import com.mert.paticat.data.local.preferences.ThemeMode
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.DailyStats
 import com.mert.paticat.domain.model.UserProfile
+import com.mert.paticat.domain.repository.CatRepository
+import com.mert.paticat.domain.repository.FishLogRepository
 import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.UserProfileRepository
+import com.mert.paticat.domain.repository.WalkSessionRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flowOf
@@ -31,6 +37,10 @@ class MainViewModelTest {
     private lateinit var preferencesRepository: UserPreferencesRepository
     private lateinit var userProfileRepository: UserProfileRepository
     private lateinit var healthRepository: HealthRepository
+    private lateinit var catRepository: CatRepository
+    private lateinit var walkSessionRepository: WalkSessionRepository
+    private lateinit var fishLogRepository: FishLogRepository
+    private lateinit var unlockedItemDao: UnlockedItemDao
 
     @Before
     fun setup() {
@@ -39,10 +49,23 @@ class MainViewModelTest {
         preferencesRepository = mock()
         userProfileRepository = mock()
         healthRepository = mock()
+        catRepository = mock()
+        walkSessionRepository = mock()
+        fishLogRepository = mock()
+        unlockedItemDao = mock()
 
-        // Defaults: no profile and no stats. Streak tests override these before creating the ViewModel.
-        kotlinx.coroutines.runBlocking { whenever(userProfileRepository.getUserProfileOnce()).thenReturn(null) }
+        whenever(preferencesRepository.themeMode).thenReturn(flowOf(ThemeMode.SYSTEM))
+        whenever(preferencesRepository.hapticsEnabled).thenReturn(flowOf(true))
+        whenever(preferencesRepository.distanceUnit).thenReturn(flowOf(DistanceUnit.KM))
+        whenever(preferencesRepository.catCoat).thenReturn(flowOf("orange"))
+        whenever(preferencesRepository.frozenDates).thenReturn(flowOf(emptySet()))
+        whenever(preferencesRepository.streakFreezeCount).thenReturn(flowOf(0))
+
+        whenever(userProfileRepository.getUserProfile()).thenReturn(flowOf(null))
         whenever(healthRepository.getStatsForDateRange(any(), any())).thenReturn(flowOf(emptyList()))
+        whenever(healthRepository.getAllStats()).thenReturn(flowOf(emptyList()))
+        whenever(walkSessionRepository.observeCount()).thenReturn(flowOf(0))
+        whenever(fishLogRepository.observeFishLog()).thenReturn(flowOf(emptyMap()))
     }
 
     @After
@@ -57,7 +80,11 @@ class MainViewModelTest {
         return MainViewModel(
             preferencesRepository = preferencesRepository,
             userProfileRepository = userProfileRepository,
-            healthRepository = healthRepository
+            healthRepository = healthRepository,
+            catRepository = catRepository,
+            walkSessionRepository = walkSessionRepository,
+            fishLogRepository = fishLogRepository,
+            unlockedItemDao = unlockedItemDao
         )
     }
 
@@ -89,7 +116,7 @@ class MainViewModelTest {
     fun `streak counts consecutive goal days ending today and stores it`() = runTest {
         val today = LocalDate.now()
         val profile = UserProfile(dailyStepGoal = 1000, currentStreak = 0, longestStreak = 1)
-        whenever(userProfileRepository.getUserProfileOnce()).thenReturn(profile)
+        whenever(userProfileRepository.getUserProfile()).thenReturn(flowOf(profile))
         whenever(healthRepository.getStatsForDateRange(any(), any())).thenReturn(
             flowOf(
                 listOf(
@@ -110,12 +137,34 @@ class MainViewModelTest {
     }
 
     @Test
-    fun `a missed goal today ends the streak at zero`() = runTest {
+    fun `active streak ending yesterday is preserved during the morning before today finishes`() = runTest {
+        val today = LocalDate.now()
+        val profile = UserProfile(dailyStepGoal = 1000, currentStreak = 0, longestStreak = 1)
+        whenever(userProfileRepository.getUserProfile()).thenReturn(flowOf(profile))
+        whenever(healthRepository.getStatsForDateRange(any(), any())).thenReturn(
+            flowOf(
+                listOf(
+                    DailyStats(date = today.minusDays(2), steps = 2000),
+                    DailyStats(date = today.minusDays(1), steps = 5000)
+                )
+            )
+        )
+
+        createViewModel(onboardingCompleted = true)
+        advanceUntilIdle()
+
+        verify(userProfileRepository).updateProfile(
+            profile.copy(currentStreak = 2, longestStreak = 2)
+        )
+    }
+
+    @Test
+    fun `missing yesterday without a freeze resets the streak to zero`() = runTest {
         val today = LocalDate.now()
         val profile = UserProfile(dailyStepGoal = 1000, currentStreak = 2, longestStreak = 2)
-        whenever(userProfileRepository.getUserProfileOnce()).thenReturn(profile)
+        whenever(userProfileRepository.getUserProfile()).thenReturn(flowOf(profile))
         whenever(healthRepository.getStatsForDateRange(any(), any())).thenReturn(
-            flowOf(listOf(DailyStats(date = today.minusDays(1), steps = 5000)))
+            flowOf(listOf(DailyStats(date = today.minusDays(2), steps = 5000)))
         )
 
         createViewModel(onboardingCompleted = true)

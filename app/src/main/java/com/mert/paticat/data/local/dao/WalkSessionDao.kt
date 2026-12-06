@@ -20,4 +20,10 @@ interface WalkSessionDao {
 
     @Query("SELECT * FROM walk_sessions ORDER BY startTime DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int): Flow<List<WalkSessionEntity>>
+
+    @Query("SELECT COUNT(*) FROM walk_sessions")
+    fun observeCount(): Flow<Int>
+
+    @Query("DELETE FROM walk_sessions WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

@@ -2,6 +2,8 @@ package com.mert.paticat
 
 import com.mert.paticat.data.local.dao.DailyStatsDao
 import com.mert.paticat.data.local.entity.DailyStatsEntity
+import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.UserProfile
 import com.mert.paticat.domain.repository.CatRepository
@@ -9,6 +11,7 @@ import com.mert.paticat.domain.repository.UserProfileRepository
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -33,9 +36,9 @@ class StepLedgerTest {
     private lateinit var stepCounterManager: StepCounterManager
     private lateinit var stateStore: StepStateStore
     private lateinit var walkSessionManager: WalkSessionManager
+    private lateinit var preferencesRepository: UserPreferencesRepository
     private lateinit var ledger: StepLedger
 
-    /** In-memory stand-in for the SharedPreferences-backed store. */
     private var stored: StepBaseline? = null
 
     @Before
@@ -46,7 +49,11 @@ class StepLedgerTest {
         stepCounterManager = mock()
         stateStore = mock()
         walkSessionManager = mock()
-        runBlocking { whenever(walkSessionManager.consumeSteps(any(), any())).thenReturn(false) }
+        preferencesRepository = mock()
+        runBlocking {
+            whenever(walkSessionManager.consumeSteps(any(), any())).thenReturn(false)
+            whenever(preferencesRepository.claimDailyGoalReward(any())).thenReturn(false)
+        }
 
         stored = null
         whenever(stateStore.load()).thenAnswer { stored }
@@ -57,7 +64,15 @@ class StepLedgerTest {
         whenever(stateStore.loadLegacyProgress()).thenReturn(null)
         runBlocking { whenever(profileRepository.getUserProfileOnce()).thenReturn(UserProfile()) }
 
-        ledger = StepLedger(dao, catRepository, profileRepository, stepCounterManager, stateStore, walkSessionManager)
+        ledger = StepLedger(
+            dao,
+            catRepository,
+            profileRepository,
+            stepCounterManager,
+            stateStore,
+            walkSessionManager,
+            preferencesRepository
+        )
     }
 
     @Test
@@ -83,6 +98,21 @@ class StepLedgerTest {
     }
 
     @Test
+    fun `reaching daily step goal awards bonus coins and play token once`() = runTest {
+        whenever(profileRepository.getUserProfileOnce()).thenReturn(UserProfile(dailyStepGoal = 1_000))
+        whenever(preferencesRepository.claimDailyGoalReward(any())).thenReturn(true, false)
+
+        ledger.recordCounter(reading = 0L, elapsedMs = 1_000L, today = day1)
+        val first = ledger.recordCounter(reading = 1_000L, elapsedMs = 2_000L, today = day1)
+        val second = ledger.recordCounter(reading = 1_100L, elapsedMs = 3_000L, today = day1)
+
+        assertTrue(first.justReachedGoal)
+        assertFalse(second.justReachedGoal)
+        verify(catRepository).addCoins(EconomyConfig.DAILY_GOAL_GOLD_REWARD, EconomySource.DAILY_GOAL_REWARD, day1)
+        verify(catRepository).addPlayTokens(EconomyConfig.DAILY_GOAL_TOKEN_REWARD)
+    }
+
+    @Test
     fun `reading the same total again never pays twice`() = runTest {
         ledger.recordCounter(5_000L, 1_000L, day1)
         ledger.recordCounter(5_250L, 2_000L, day1)
@@ -94,8 +124,8 @@ class StepLedgerTest {
     @Test
     fun `reboot keeps the total and pays only for steps after the last payout`() = runTest {
         ledger.recordCounter(0L, 1_000L, day1)
-        ledger.recordCounter(900L, 2_000L, day1)  // 900 steps: 6 coins, cursor at 900
-        ledger.recordCounter(120L, 500L, day1)    // counter restarted: total 1020, only 120 new
+        ledger.recordCounter(900L, 2_000L, day1)
+        ledger.recordCounter(120L, 500L, day1)
 
         verify(catRepository, times(1)).addCoins(6, EconomySource.STEP_REWARD, null)
         assertEquals(1_020L, stored!!.steps)

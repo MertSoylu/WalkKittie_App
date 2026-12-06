@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-line ticker: the cat's thoughts slide up one after another. -->
+<ViewFlipper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ticker"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:autoStart="true"
+    android:flipInterval="4200"
+    android:inAnimation="@anim/widget_tick_in"
+    android:outAnimation="@anim/widget_tick_out">
+
+    <TextView android:id="@+id/ticker_1" style="@style/WidgetTickerText" />
+    <TextView android:id="@+id/ticker_2" style="@style/WidgetTickerText" />
+    <TextView android:id="@+id/ticker_3" style="@style/WidgetTickerText" />
+</ViewFlipper>

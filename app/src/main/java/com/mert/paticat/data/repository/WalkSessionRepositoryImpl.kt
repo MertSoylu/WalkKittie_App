@@ -23,4 +23,8 @@ class WalkSessionRepositoryImpl @Inject constructor(
 
     override fun observeRecent(limit: Int): Flow<List<WalkSession>> =
         walkSessionDao.observeRecent(limit).map { rows -> rows.map { it.toDomain() } }
+
+    override fun observeCount(): Flow<Int> = walkSessionDao.observeCount()
+
+    override suspend fun delete(id: Long) = walkSessionDao.deleteById(id)
 }

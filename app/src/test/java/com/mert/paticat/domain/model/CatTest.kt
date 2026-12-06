@@ -14,16 +14,26 @@ class CatTest {
 
         val decayed = cat.decayedAt(2 * hour + hour / 2)
 
-        assertEquals(44, decayed.hunger)           // 60 - 2 * 8
+        assertEquals(54, decayed.hunger)           // 60 - 2 * 3
         assertEquals(58, decayed.mood)             // 60 - 2 * 1
         assertEquals(2 * hour, decayed.lastUpdated)
     }
 
     @Test
-    fun `decayedAt drops mood faster while hungry and clamps at zero`() {
-        val decayed = Cat(hunger = 10, mood = 60, lastUpdated = 0L).decayedAt(hour)
+    fun `decayedAt drops mood faster once hunger crosses below threshold`() {
+        // Hour 1: hunger 26 (>= 25) -> mood -1 (59), hunger -> 23
+        // Hour 2: hunger 23 (< 25)  -> mood -3 (56), hunger -> 20
+        val decayed = Cat(hunger = 26, mood = 60, lastUpdated = 0L).decayedAt(2 * hour)
 
-        assertEquals(2, decayed.hunger)            // 10 - 8
+        assertEquals(20, decayed.hunger)
+        assertEquals(56, decayed.mood)
+    }
+
+    @Test
+    fun `decayedAt drops mood faster while hungry and clamps at zero`() {
+        val decayed = Cat(hunger = 2, mood = 60, lastUpdated = 0L).decayedAt(hour)
+
+        assertEquals(0, decayed.hunger)            // max(0, 2 - 3)
         assertEquals(57, decayed.mood)             // 60 - 3
     }
 

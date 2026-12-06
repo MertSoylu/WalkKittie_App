@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="10dp" android:height="14dp"
+    android:viewportWidth="10" android:viewportHeight="14">
+    <path android:fillColor="@color/widget_bubble" android:pathData="M10,0 L0,7 L10,14 Z" />
+    <path android:strokeColor="@color/widget_line" android:strokeWidth="1.5"
+        android:strokeLineJoin="round" android:strokeLineCap="round"
+        android:pathData="M7.6,1.7 L0.8,7 L7.6,12.3" />
+</vector>

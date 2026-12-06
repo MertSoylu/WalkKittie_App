@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colour tracker that rides the notification progress bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFF29A3A" android:strokeColor="#FF1E4148" android:strokeWidth="1.6" android:pathData="M1.40,12.00a10.60,10.60 0,1 0,21.20,0a10.60,10.60 0,1 0,-21.20,0z" />
+    <path android:fillColor="#FFFFFDF7" android:pathData="M12.00,12.43c-1.57,0 -2.96,1.16 -2.96,2.61c0,1.04 0.78,1.74 1.80,1.74c0.49,0 0.78,-0.20 1.16,-0.20s0.67,0.20 1.16,0.20c1.01,0 1.80,-0.70 1.80,-1.74c0,-1.45 -1.39,-2.61 -2.96,-2.61zM6.61,11.21a1.16,1.16 0,1 0,2.32,0a1.16,1.16 0,1 0,-2.32,0zM8.72,8.84a1.25,1.25 0,1 0,2.49,0a1.25,1.25 0,1 0,-2.49,0zM12.78,8.84a1.25,1.25 0,1 0,2.49,0a1.25,1.25 0,1 0,-2.49,0zM15.07,11.21a1.16,1.16 0,1 0,2.32,0a1.16,1.16 0,1 0,-2.32,0z" />
+</vector>

@@ -36,6 +36,7 @@ import com.mert.paticat.R
 import com.mert.paticat.ui.designsystem.RollingNumber
 import com.mert.paticat.ui.designsystem.squishable
 import com.mert.paticat.ui.theme.Kittie
+import com.mert.paticat.ui.theme.formatDistance
 import com.mert.paticat.ui.theme.Motion
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -76,6 +77,13 @@ fun GoalPicker(goal: Int, onGoal: (Int) -> Unit, modifier: Modifier = Modifier) 
             transitionSpec = { (slideInVertically(Motion.slide) { it } + fadeIn()).togetherWith(slideOutVertically { -it } + fadeOut()) },
             label = "tier"
         ) { t -> Text(stringResource(t), style = MaterialTheme.typography.titleSmall, color = c.inkSoft) }
+        // Make the abstract number tangible: roughly how far / how long that is.
+        val (km, unitRes) = formatDistance(goal * 0.762 / 1000.0, 1)
+        Text(
+            stringResource(R.string.goal_equiv, km, stringResource(unitRes), goal / 100),
+            style = MaterialTheme.typography.bodySmall,
+            color = c.inkFaint
+        )
         Spacer(Modifier.height(10.dp))
         ChunkySlider(
             fraction = (goal - MIN_GOAL) / (MAX_GOAL - MIN_GOAL),
@@ -104,7 +112,7 @@ fun GoalPicker(goal: Int, onGoal: (Int) -> Unit, modifier: Modifier = Modifier) 
                         .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("${p / 1000}K", style = MaterialTheme.typography.titleSmall, color = if (sel) c.onAccent else c.ink)
+                    Text(stringResource(R.string.ui_thousands_short, p / 1000), style = MaterialTheme.typography.titleSmall, color = if (sel) c.onAccent else c.ink)
                 }
             }
         }

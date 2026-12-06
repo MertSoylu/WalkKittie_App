@@ -1,17 +1,8 @@
-import java.util.Properties
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
-}
-
-val localProperties = Properties().apply {
-    val localPropertiesFile = rootProject.file("local.properties")
-    if (localPropertiesFile.isFile) {
-        localPropertiesFile.inputStream().use { load(it) }
-    }
 }
 
 android {
@@ -27,30 +18,14 @@ android {
         applicationId = "com.mert.paticat"
         minSdk = 26
         targetSdk = 37
-        versionCode = 14
-        versionName = "1.1.4"
+        versionCode = 20
+        versionName = "2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        val admobAppId = localProperties.getProperty("ADMOB_APP_ID") ?: ""
-        val nativeAdId = localProperties.getProperty("NATIVE_AD_ID") ?: ""
-        val foodAdId = localProperties.getProperty("FOOD_AD_ID") ?: ""
-
-        manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
-
-        buildConfigField("String", "NATIVE_AD_ID", "\"$nativeAdId\"")
-        buildConfigField("String", "FOOD_AD_ID", "\"$foodAdId\"")
     }
 
     buildTypes {
-        debug {
-            localProperties.getProperty("DEBUG_ADMOB_APP_ID")?.let {
-                manifestPlaceholders["ADMOB_APP_ID"] = it
-            }
-            localProperties.getProperty("DEBUG_FOOD_AD_ID")?.let {
-                buildConfigField("String", "FOOD_AD_ID", "\"$it\"")
-            }
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -120,10 +95,6 @@ dependencies {
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
-
-    // AdMob & UMP (GDPR)
-    implementation(libs.play.services.ads)
-    implementation(libs.user.messaging.platform)
 
     // In-App Update
     implementation(libs.play.app.update)

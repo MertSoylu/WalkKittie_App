@@ -34,7 +34,9 @@ object DatabaseModule {
                 PatiCatDatabase.MIGRATION_13_14,
                 PatiCatDatabase.MIGRATION_14_15,
                 PatiCatDatabase.MIGRATION_15_16,
-                PatiCatDatabase.MIGRATION_16_17
+                PatiCatDatabase.MIGRATION_16_17,
+                PatiCatDatabase.MIGRATION_17_18,
+                PatiCatDatabase.MIGRATION_18_19
             )
             // Only allow destructive migration from versions before explicit migrations existed.
             // Versions 8+ are covered by explicit migrations — a missing migration will crash

@@ -65,6 +65,17 @@ class StepBaselineCalculatorTest {
     }
 
     @Test
+    fun `a counter that kept counting through a reboot is continued, not added on top`() {
+        // 45 s after boot the sensor reports 12_400: impossible to walk since boot, so the hub kept counting
+        val previous = state(offset = -12_000L, lastReading = 12_000L, elapsedMs = 9_000_000L)
+
+        val result = StepBaselineCalculator.advance(previous, day1, reading = 12_400L, elapsedMs = 45_000L)
+
+        assertFalse(result.rebooted)
+        assertEquals(400L, result.state.steps)
+    }
+
+    @Test
     fun `a second reboot keeps accumulating on top of the first offset`() {
         val previous = state(offset = 5_000L, lastReading = 200L, elapsedMs = 50_000L)
 
@@ -211,14 +222,13 @@ class StepBaselineCalculatorTest {
     // ---- Daily metrics ----
 
     @Test
-    fun `calories scale with weight from the 70 kg baseline`() {
-        assertEquals(40, StepBaselineCalculator.caloriesFor(steps = 1_000, weightKg = 70f))
-        assertEquals(51, StepBaselineCalculator.caloriesFor(steps = 1_000, weightKg = 90f))
+    fun `calories use 0_04 kcal per step`() {
+        assertEquals(40, StepBaselineCalculator.caloriesFor(steps = 1_000))
     }
 
     @Test
-    fun `distance uses the 0_762 m stride at 70 kg`() {
-        assertEquals(0.762, StepBaselineCalculator.distanceKmFor(steps = 1_000, weightKg = 70f), 1e-9)
+    fun `distance uses the 0_762 m stride`() {
+        assertEquals(0.762, StepBaselineCalculator.distanceKmFor(steps = 1_000), 1e-9)
     }
 
     @Test

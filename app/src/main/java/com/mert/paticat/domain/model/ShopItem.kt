@@ -19,8 +19,8 @@ data class ShopItem(
             id = "dry_food",
             nameResId = R.string.shop_item_dry_food,
             price = EconomyConfig.ShopPrices.DRY_FOOD,
-            hungerRestore = 8,
-            moodBoost = 1,
+            hungerRestore = 12,
+            moodBoost = 2,
             emoji = "🥣",
             iconRes = R.drawable.food_dry_food
         )
@@ -29,8 +29,8 @@ data class ShopItem(
             id = "canned_food",
             nameResId = R.string.shop_item_canned_food,
             price = EconomyConfig.ShopPrices.CANNED_FOOD,
-            hungerRestore = 20,
-            moodBoost = 3,
+            hungerRestore = 26,
+            moodBoost = 4,
             emoji = "🥫",
             iconRes = R.drawable.food_canned_food
         )
@@ -39,8 +39,8 @@ data class ShopItem(
             id = "tuna",
             nameResId = R.string.shop_item_tuna,
             price = EconomyConfig.ShopPrices.TUNA,
-            hungerRestore = 30,
-            moodBoost = 6,
+            hungerRestore = 45,
+            moodBoost = 8,
             emoji = "🐟",
             iconRes = R.drawable.food_tuna
         )
@@ -49,8 +49,8 @@ data class ShopItem(
             id = "premium_feast",
             nameResId = R.string.shop_item_premium_feast,
             price = EconomyConfig.ShopPrices.PREMIUM_FEAST,
-            hungerRestore = 45,
-            moodBoost = 12,
+            hungerRestore = 70,
+            moodBoost = 15,
             emoji = "🍗",
             iconRes = R.drawable.food_premium_feast
         )

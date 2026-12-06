@@ -51,8 +51,6 @@ object StepBaselineCalculator {
     /** Walking cadence used to estimate active minutes from a step total. */
     const val STEPS_PER_ACTIVE_MINUTE = 100
 
-    private const val DEFAULT_WEIGHT_KG = 70f
-
     /**
      * Folds one cumulative [reading] into the persisted state.
      *
@@ -87,8 +85,15 @@ object StepBaselineCalculator {
             return BaselineAdvance(state, closedDay = null, rebooted = false)
         }
 
+        // Elapsed time going backwards means a reboot. Most counters restart at zero then, but some
+        // sensor hubs keep counting across a reboot: a reading too large to have been walked since
+        // boot means the counter survived, so it is continued instead of being added on top.
+        val counterWentBack = reading < previous.lastReading
+        val elapsedWentBack = elapsedMs < previous.elapsedAtReadingMs
+        val counterSurvivedBoot = elapsedWentBack && !counterWentBack &&
+            reading > maxStepsSinceBoot(elapsedMs)
         val rebooted = counterResetsOnReboot &&
-            (reading < previous.lastReading || elapsedMs < previous.elapsedAtReadingMs)
+            (counterWentBack || (elapsedWentBack && !counterSurvivedBoot))
 
         // A clock set backwards must not move stats into an earlier day; keep the active day.
         val activeDate = if (today < previous.date) previous.date else today
@@ -126,17 +131,21 @@ object StepBaselineCalculator {
         )
     }
 
-    /** Same formula the app has always used: 0.04 kcal per step at 70 kg, scaled by weight. */
-    fun caloriesFor(steps: Int, weightKg: Float = DEFAULT_WEIGHT_KG): Int {
-        val caloriesPerStep = 0.04f * (weightKg / DEFAULT_WEIGHT_KG)
-        return (steps * caloriesPerStep).toInt()
-    }
+    /** Most steps a person could take in [elapsedMs] since boot (sprint cadence plus slack). */
+    fun maxStepsSinceBoot(elapsedMs: Long): Long =
+        elapsedMs.coerceAtLeast(0L) / 1000L * MAX_STEPS_PER_SECOND + BOOT_STEP_SLACK
 
-    /** Average stride of 0.762 m, adjusted by weight as a rough proxy for height. */
-    fun distanceKmFor(steps: Int, weightKg: Float = DEFAULT_WEIGHT_KG): Double {
-        val strideMeters = 0.762 * (weightKg / DEFAULT_WEIGHT_KG.toDouble()).coerceIn(0.8, 1.3)
-        return (steps * strideMeters) / 1000.0
-    }
+    private const val MAX_STEPS_PER_SECOND = 5L
+    private const val BOOT_STEP_SLACK = 200L
+
+    /** Average adult estimate: 0.04 kcal per step. */
+    fun caloriesFor(steps: Int): Int = (steps * CALORIES_PER_STEP).toInt()
+
+    /** Average adult stride of 0.762 m. */
+    fun distanceKmFor(steps: Int): Double = steps * STRIDE_METERS / 1000.0
+
+    private const val CALORIES_PER_STEP = 0.04f
+    private const val STRIDE_METERS = 0.762
 
     fun activeMinutesFor(steps: Int): Int = steps / STEPS_PER_ACTIVE_MINUTE
 }

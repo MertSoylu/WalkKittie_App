@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lets an active walk show as an Android 16 Live Update (status-bar chip). Not a runtime permission. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -41,13 +43,10 @@
                 android:value="true" />
         </service>
 
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="${ADMOB_APP_ID}"/>
-
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Walkkittie">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -74,16 +73,39 @@
             </intent-filter>
         </receiver>
 
-        <!-- Cat Glance Widget -->
+        <!-- Glance widgets: cat card, step ring, cat's corner -->
         <receiver
             android:name="com.mert.paticat.widget.CatWidgetReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:label="@string/widget_card_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/cat_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.mert.paticat.widget.RingWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_ring_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ring_widget_info" />
+        </receiver>
+        <receiver
+            android:name="com.mert.paticat.widget.SceneWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_scene_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/scene_widget_info" />
         </receiver>
 
         <!-- Disable default WorkManager initializer for Hilt on-demand initialization -->

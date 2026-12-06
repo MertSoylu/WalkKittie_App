@@ -2,20 +2,26 @@ package com.mert.paticat.ui.screens.settings
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.PowerManager
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mert.paticat.StepCounterManager
+import com.mert.paticat.data.local.preferences.DistanceUnit
+import com.mert.paticat.data.local.preferences.ThemeMode
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.UserProfile
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.DataResetRepository
 import com.mert.paticat.domain.repository.UserProfileRepository
+import com.mert.paticat.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,36 +40,62 @@ class SettingsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val appVersion: String = readAppVersion()
+    private val hasStepSensor: Boolean = stepCounterManager.hasStepSensor()
+    private val systemStatus = MutableStateFlow(readSystemStatus())
 
-    private val prefsFlow = combine(
+    private val appearanceFlow = combine(
         userPreferencesRepository.userName,
-        userPreferencesRepository.isDarkMode,
+        userPreferencesRepository.themeMode,
         userPreferencesRepository.localeLanguage,
+        userPreferencesRepository.distanceUnit,
+        combine(userPreferencesRepository.soundEnabled, userPreferencesRepository.hapticsEnabled) { s, h -> s to h }
+    ) { name, theme, lang, unit, (sound, haptics) ->
+        AppearancePrefs(name, theme, lang, unit, sound, haptics)
+    }
+
+    private val trackingFlow = combine(
         userPreferencesRepository.stepCountingEnabled,
-        userPreferencesRepository.notificationsEnabled
-    ) { name, darkMode, language, stepTracking, notifications ->
-        SettingsPrefs(name, darkMode, language, stepTracking, notifications)
+        userPreferencesRepository.notificationsEnabled,
+        userPreferencesRepository.quietHoursEnabled,
+        systemStatus
+    ) { steps, notif, quiet, sys ->
+        TrackingPrefs(steps, notif, quiet, sys)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
-        prefsFlow,
+        appearanceFlow,
+        trackingFlow,
         catRepository.getCat(),
         userProfileRepository.getUserProfile()
-    ) { prefs, cat, profile ->
+    ) { app, track, cat, profile ->
         SettingsUiState(
-            userName = prefs.userName,
+            userName = app.userName,
             catName = cat.name,
             stepGoal = profile?.dailyStepGoal ?: UserProfile().dailyStepGoal,
-            weightKg = profile?.weight ?: UserProfile().weight,
-            isDarkMode = prefs.isDarkMode,
-            language = prefs.language,
-            stepTrackingEnabled = prefs.stepTracking,
-            notificationsEnabled = prefs.notifications,
+            themeMode = app.themeMode,
+            language = app.language,
+            distanceUnit = app.distanceUnit,
+            soundEnabled = app.soundEnabled,
+            hapticsEnabled = app.hapticsEnabled,
+            stepTrackingEnabled = track.stepTracking,
+            hasStepSensor = hasStepSensor,
+            hasStepPermission = track.system.hasStepPermission,
+            notificationsEnabled = track.notifications,
+            hasNotificationPermission = track.system.hasNotifPermission,
+            quietHoursEnabled = track.quietHours,
+            batteryUnrestricted = track.system.batteryUnrestricted,
             appVersion = appVersion
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        SettingsUiState(language = userPreferencesRepository.resolveDefaultLanguage())
+    )
 
-    /** Stored in both DataStore (greeting) and the profile row, so the two stay in sync. */
+    fun refreshSystemStatus() {
+        systemStatus.value = readSystemStatus()
+    }
+
     fun setUserName(v: String) {
         val name = v.trim()
         viewModelScope.launch {
@@ -86,18 +118,13 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             userProfileRepository.initializeProfileIfNeeded()
             userProfileRepository.updateStepGoal(v)
+            WidgetUpdater.refreshFromStorage(context)
         }
     }
 
-    fun setWeight(v: Float) {
+    fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
-            updateProfile { it.copy(weight = v) }
-        }
-    }
-
-    fun setDarkMode(v: Boolean) {
-        viewModelScope.launch {
-            userPreferencesRepository.updateDarkMode(v)
+            userPreferencesRepository.updateThemeMode(mode)
         }
     }
 
@@ -108,17 +135,48 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun setDistanceUnit(unit: DistanceUnit) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateDistanceUnit(unit)
+        }
+    }
+
+    fun setSoundEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateSoundEnabled(enabled)
+        }
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateHapticsEnabled(enabled)
+        }
+    }
+
     fun setStepTracking(v: Boolean) {
-        if (v) stepCounterManager.startStepCounting() else stepCounterManager.stopStepCounting()
+        refreshSystemStatus()
+        if (v) {
+            if (stepCounterManager.hasStepSensor() && stepCounterManager.hasPermission()) {
+                stepCounterManager.startStepCounting()
+            }
+        } else {
+            stepCounterManager.stopStepCounting()
+        }
     }
 
     fun setNotifications(v: Boolean) {
+        refreshSystemStatus()
         viewModelScope.launch {
             userPreferencesRepository.updateNotificationsEnabled(v)
         }
     }
 
-    /** Clears all data except the language, re-creates the cat and profile, then calls [onDone]. */
+    fun setQuietHours(v: Boolean) {
+        viewModelScope.launch {
+            userPreferencesRepository.updateQuietHoursEnabled(v)
+        }
+    }
+
     fun resetAllData(onDone: () -> Unit) {
         viewModelScope.launch {
             try {
@@ -131,6 +189,20 @@ class SettingsViewModel @Inject constructor(
             }
             onDone()
         }
+    }
+
+    private fun readSystemStatus(): SystemStatus {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val ignoring = try {
+            pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+        } catch (_: Exception) {
+            true
+        }
+        return SystemStatus(
+            hasStepPermission = stepCounterManager.hasPermission(),
+            hasNotifPermission = NotificationManagerCompat.from(context).areNotificationsEnabled(),
+            batteryUnrestricted = ignoring
+        )
     }
 
     private suspend fun updateProfile(transform: (UserProfile) -> UserProfile) {
@@ -146,12 +218,26 @@ class SettingsViewModel @Inject constructor(
         ""
     }
 
-    private data class SettingsPrefs(
+    private data class SystemStatus(
+        val hasStepPermission: Boolean,
+        val hasNotifPermission: Boolean,
+        val batteryUnrestricted: Boolean
+    )
+
+    private data class AppearancePrefs(
         val userName: String,
-        val isDarkMode: Boolean,
+        val themeMode: ThemeMode,
         val language: String,
+        val distanceUnit: DistanceUnit,
+        val soundEnabled: Boolean,
+        val hapticsEnabled: Boolean
+    )
+
+    private data class TrackingPrefs(
         val stepTracking: Boolean,
-        val notifications: Boolean
+        val notifications: Boolean,
+        val quietHours: Boolean,
+        val system: SystemStatus
     )
 
     private companion object {
