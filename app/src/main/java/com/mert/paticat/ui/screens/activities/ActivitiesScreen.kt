@@ -100,14 +100,14 @@ fun ActivitiesScreen(
 
             val cards = listOf(
                 Triple(Activity.FISHING, R.string.act_fishing to stringResource(R.string.act_fishing_body), c.sky),
-                Triple(Activity.TRAIL, R.string.act_trail to stringResource(R.string.act_trail_body, ActivitiesViewModel.TRAIL_REWARD), c.mint),
+                Triple(Activity.TRAIL, R.string.act_trail to stringResource(R.string.act_trail_body, EconomyConfig.TRAIL_DAILY_GOLD), c.mint),
                 Triple(Activity.FIREFLY, R.string.act_firefly to stringResource(R.string.act_firefly_body, 45, EconomyConfig.FIREFLY_DAILY_GOLD_CAP), Color(0xFF2E3F66)),
                 Triple(Activity.PURR, R.string.act_purr to stringResource(R.string.act_purr_body), c.blush),
             )
             cards.forEachIndexed { i, (act, txt, col) ->
                 val cost = when (act) {
                     Activity.FISHING -> stringResource(R.string.act_cost_token)
-                    Activity.TRAIL -> if (s.puzzleSolvedToday) "✓" else stringResource(R.string.act_daily, ActivitiesViewModel.TRAIL_REWARD)
+                    Activity.TRAIL -> if (s.puzzleSolvedToday) "✓" else stringResource(R.string.act_daily, EconomyConfig.TRAIL_DAILY_GOLD)
                     else -> stringResource(R.string.act_free)
                 }
                 StickerSurface(
@@ -137,7 +137,7 @@ fun ActivitiesScreen(
             title = stringResource(R.string.tokens_explain_title),
             onDismiss = { showTokenInfo = false }
         ) {
-            Text(stringResource(R.string.tokens_explain_body), style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
+            Text(stringResource(R.string.tokens_explain_body, EconomyConfig.PLAY_TOKEN_PRICE, EconomyConfig.PLAY_TOKEN_DAILY_LIMIT), style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 KittieButton(stringResource(R.string.ui_ok), { showTokenInfo = false }, Modifier.weight(1f), color = c.card, size = ButtonSize.Medium)
@@ -161,13 +161,20 @@ fun TokenPill(tokens: Int, modifier: Modifier = Modifier, onClick: (() -> Unit)?
         contentAlignment = Alignment.Center
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(20.dp)) {
-                drawCircle(c.teal); drawCircle(c.line, style = Stroke(1.6.dp.toPx()))
-                drawPaw(center, size.width * 0.66f, contentOn(c.teal))
-            }
+            TokenGlyph(Modifier.size(20.dp))
             Spacer(Modifier.width(6.dp))
             RollingNumber(tokens, MaterialTheme.typography.titleMedium, c.ink)
         }
+    }
+}
+
+/** The paw token coin used wherever play tokens appear. */
+@Composable
+fun TokenGlyph(modifier: Modifier = Modifier) {
+    val c = Kittie.colors
+    Canvas(modifier) {
+        drawCircle(c.teal); drawCircle(c.line, style = Stroke(1.6.dp.toPx()))
+        drawPaw(center, size.width * 0.66f, contentOn(c.teal))
     }
 }
 

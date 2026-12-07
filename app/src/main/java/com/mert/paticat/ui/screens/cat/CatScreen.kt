@@ -189,7 +189,7 @@ fun CatScreen(onOpenActivities: () -> Unit = {}, viewModel: CatViewModel = hiltV
                 }
             }
             CatReaction.BOUGHT, CatReaction.COSMETIC_BOUGHT,
-            CatReaction.EQUIPPED, CatReaction.UNEQUIPPED, CatReaction.FREEZE_BOUGHT ->
+            CatReaction.EQUIPPED, CatReaction.UNEQUIPPED, CatReaction.FREEZE_BOUGHT, CatReaction.TOKEN_BOUGHT ->
                 toast = ToastData(System.nanoTime(), text, Icons.Rounded.Favorite, c.mint)
             else -> toast = ToastData(System.nanoTime(), text, null, c.blush)
         }
@@ -488,6 +488,7 @@ fun CatScreen(onOpenActivities: () -> Unit = {}, viewModel: CatViewModel = hiltV
                 viewModel.buyAndFeed(id)
             },
             onBuyFreeze = viewModel::buyStreakFreeze,
+            onBuyToken = viewModel::buyPlayToken,
             toast = toast
         )
     }
@@ -709,4 +710,6 @@ private fun reactionTexts(): Map<CatReaction, String> = mapOf(
     CatReaction.NOT_ENOUGH_GOLD to stringResource(R.string.ui_react_no_gold),
     CatReaction.PANTRY_FULL to stringResource(R.string.ui_react_pantry_full),
     CatReaction.FREEZE_BOUGHT to stringResource(R.string.freeze_bought),
+    CatReaction.TOKEN_BOUGHT to stringResource(R.string.token_bought),
+    CatReaction.TOKEN_LIMIT to stringResource(R.string.token_limit_reached),
 )

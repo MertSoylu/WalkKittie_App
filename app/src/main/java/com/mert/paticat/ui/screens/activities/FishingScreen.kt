@@ -74,9 +74,11 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mert.paticat.R
+import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.CatState
 import com.mert.paticat.domain.model.FishCatalog
 import com.mert.paticat.domain.model.FishSpecies
+import com.mert.paticat.domain.repository.TokenPurchaseResult
 import com.mert.paticat.ui.designsystem.ButtonSize
 import com.mert.paticat.ui.designsystem.CoinPill
 import com.mert.paticat.ui.designsystem.ConfettiBurst
@@ -246,20 +248,35 @@ fun FishingScreen(
                                 color = c.butter,
                                 contentPadding = PaddingValues(14.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column {
                                     Text(
-                                        stringResource(R.string.act_no_tokens),
+                                        stringResource(if (s.canBuyToken) R.string.act_no_tokens else R.string.token_limit_reached),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = contentOn(c.butter),
-                                        modifier = Modifier.weight(1f)
+                                        color = contentOn(c.butter)
                                     )
-                                    Spacer(Modifier.width(10.dp))
-                                    KittieButton(
-                                        stringResource(R.string.tokens_go_walk),
-                                        onClick = onOpenWalk,
-                                        color = c.card,
-                                        size = ButtonSize.Small
-                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        KittieButton(
+                                            stringResource(R.string.tokens_go_walk),
+                                            onClick = onOpenWalk,
+                                            color = c.card,
+                                            size = ButtonSize.Small
+                                        )
+                                        if (s.canBuyToken) {
+                                            KittieButton(
+                                                stringResource(R.string.token_buy_for, EconomyConfig.PLAY_TOKEN_PRICE),
+                                                onClick = {
+                                                    viewModel.buyToken { result ->
+                                                        if (result == TokenPurchaseResult.BOUGHT) noTokens = false
+                                                        else haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                                    }
+                                                },
+                                                enabled = s.coins >= EconomyConfig.PLAY_TOKEN_PRICE,
+                                                color = c.mint,
+                                                size = ButtonSize.Small
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

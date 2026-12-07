@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mert.paticat.R
+import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.CatState
 import com.mert.paticat.domain.model.Dir
 import com.mert.paticat.domain.model.TileType
@@ -204,7 +205,7 @@ fun TrailScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMod
                                 Text(
                                     when {
                                         solved && earnedRewardThisSolve ->
-                                            stringResource(R.string.trail_solved) + "\n" + stringResource(R.string.trail_reward_today, ActivitiesViewModel.TRAIL_REWARD)
+                                            stringResource(R.string.trail_solved) + "\n" + stringResource(R.string.trail_reward_today, EconomyConfig.TRAIL_DAILY_GOLD)
                                         solved -> stringResource(R.string.trail_solved)
                                         else -> stringResource(R.string.trail_hint)
                                     },

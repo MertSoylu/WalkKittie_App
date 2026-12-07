@@ -16,6 +16,7 @@ import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.CosmeticRepository
 import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.ShopRepository
+import com.mert.paticat.domain.repository.TokenPurchaseResult
 import com.mert.paticat.utils.SoundEffect
 import com.mert.paticat.utils.SoundManager
 import com.mert.paticat.widget.WidgetUpdater
@@ -49,9 +50,10 @@ class CatViewModel @Inject constructor(
         userPreferencesRepository.userName,
         userPreferencesRepository.streakFreezeCount,
         healthRepository.getTotalSteps(),
-        healthRepository.getActiveDayCount()
-    ) { userName, freezes, totalSteps, activeDays ->
-        MetaData(userName, freezes, BondTier.forProgress(totalSteps, activeDays))
+        healthRepository.getActiveDayCount(),
+        shopRepository.tokensBoughtToday()
+    ) { userName, freezes, totalSteps, activeDays, tokensBought ->
+        MetaData(userName, freezes, BondTier.forProgress(totalSteps, activeDays), tokensBought)
     }
 
     val uiState: StateFlow<CatUiState> = combine(
@@ -86,6 +88,7 @@ class CatViewModel @Inject constructor(
             reactionId = reaction.reactionId,
             lastFedItemId = reaction.lastFedItemId,
             playTokens = cat.playTokens,
+            tokensBoughtToday = meta.tokensBought,
             equippedHatId = cat.equippedHatId,
             sceneId = cat.equippedSceneId,
             owned = ownedCosmetics,
@@ -208,6 +211,26 @@ class CatViewModel @Inject constructor(
         }
     }
 
+    /** Buys one play token with gold (daily limited). */
+    fun buyPlayToken() {
+        viewModelScope.launch {
+            when (shopRepository.buyPlayToken()) {
+                TokenPurchaseResult.BOUGHT -> {
+                    soundManager.play(SoundEffect.COIN)
+                    emitReaction(CatReaction.TOKEN_BOUGHT)
+                }
+                TokenPurchaseResult.NOT_ENOUGH_GOLD -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                    emitReaction(CatReaction.NOT_ENOUGH_GOLD)
+                }
+                TokenPurchaseResult.DAILY_LIMIT -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                    emitReaction(CatReaction.TOKEN_LIMIT)
+                }
+            }
+        }
+    }
+
     /** Buys a cosmetic and automatically puts it on the cat right away! */
     fun buyCosmetic(id: String) {
         val cosmetic = CosmeticCatalog.byId(id) ?: return
@@ -267,7 +290,8 @@ class CatViewModel @Inject constructor(
     private data class MetaData(
         val userName: String,
         val freezes: Int,
-        val bondTier: BondTier
+        val bondTier: BondTier,
+        val tokensBought: Int
     )
 
     private companion object {

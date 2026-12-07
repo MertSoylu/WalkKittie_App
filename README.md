@@ -6,57 +6,101 @@
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=android&logoColor=white)
 ![Material 3](https://img.shields.io/badge/Material%203-7C4DFF?style=for-the-badge&logo=materialdesign&logoColor=white)
 
-**WalkKittie** is a virtual pet application I developed that transforms your daily activities (walking and drinking water) into a fun game.
+**WalkKittie** is a virtual pet that lives on your steps. Walk during the day and your cat stays fed, happy and dressed up. Available in Turkish and English.
+
+<p align="center">
+  <img src="design/store/final/en/phone_01_today.png" width="19%" />
+  <img src="design/store/final/en/phone_02_cat.png" width="19%" />
+  <img src="design/store/final/en/phone_03_walk.png" width="19%" />
+  <img src="design/store/final/en/phone_04_places.png" width="19%" />
+  <img src="design/store/final/en/phone_05_lake.png" width="19%" />
+</p>
+
+No ads, no tracking, no account. The app does not even request the internet permission: everything stays on your phone.
 
 ---
 
 ## ✨ Features
 
-### 🚶‍♂️ Step Counter & Activity Tracker
-*   **Fully Automated:** No need to keep the app open; it counts your steps in the background using your phone's sensors.
-*   **Low Battery Consumption:** Built with an optimized structure to ensure minimal battery usage.
-*   **Goal Tracking:** Easily track your daily steps and calories burned.
+### 🚶 Steps, counted for you
+* Steps are counted in the background with the phone's step sensor, with low battery use.
+* Daily totals survive reboots, and gold for a step is never paid twice.
+* A daily step goal, a streak, and **Paw Shields** that protect the streak on a missed day.
 
-### 💧 Water Intake Tracker
-*   Set your daily water intake goal and log every glass you drink.
+### 🏃 Active walks
+* Start a walk with an optional time target. Your pace sets the reward: brisk walking pays 1.5× gold and **Super paws** pace pays 2×.
+* Walks over 500 steps earn **paw tokens**. A walk shows as a Live Update notification on Android 16+.
 
-### 🐱 Your Feline Friend
-*   **Needs:** Your pet gets hungry, tired, and bored.
-    *   🍖 **Hunger:** Buy food using points earned from your steps.
-    *   ⚡ **Energy:** Playing makes your cat tired; let them sleep to recover energy.
-    *   ❤️ **Happiness:** If neglected, your pet becomes sad.
-*   **Customization:** Give your pet any name you like!
+### 🐱 Your cat
+* Hunger and mood go down over time. Buy food with the gold you walked for and feed it from the pantry.
+* Five coat colours (free), hats and places to unlock in the wardrobe.
+* A bond that grows from *New friend* to *Soul mate* as you walk together.
 
-### 🛒 Shop
-*   A newly designed separate Shop screen where you can spend your rewards on food and surprise items for your cat.
+### 🎣 Play time
+* **Lakeside**: spend a paw token to cast, and collect all 12 fish species.
+* **Trail puzzle**: a new path puzzle every day.
+* **Firefly night**: a 45-second arcade round.
+* **Purr break**: a guided breathing break with your purring cat.
 
-### 🎮 Playroom (Mini-Games)
-With a completely revamped, spacious design, the playroom offers 5 different games to earn extra points:
-1.  **🎰 Lucky Wheel:** Test your luck.
-2.  **🧠 Memory:** Test your memory by matching cards.
-3.  **⚡ Reflex:** Measure your speed by catching paws as they appear.
-4.  **✂️ Rock-Paper-Scissors:** A classic game where you face off against your cat.
-5.  **🧺 Catch! :** Swipe the basket to collect falling rewards and avoid bombs!
+### 📒 History and sticker album
+* Weekly and monthly step charts, lifetime totals and recent walks.
+* 14 milestone stickers, from your first 1,000 steps to 500 km.
+
+### 🧩 Widgets
+* Cat, progress ring and scene widgets for the home screen.
+
+---
+
+## 🪙 Economy
+
+Walking is the main way to earn gold. Every mini game that pays gold without a token has a daily cap, so nothing can be farmed by leaving the phone alone. All constants live in `EconomyConfig`.
+
+| Source | Gold |
+| --- | --- |
+| Steps | 1 per 150 steps (walks: 1.5× brisk, 2× Super paws) |
+| Daily step goal | 25 + 1 paw token |
+| Daily mini goal | 15 |
+| Trail puzzle | 10 a day |
+| Firefly night | up to 15 a day |
+| Purr break | up to 10 a day |
+| Milestone stickers | 15 to 200 each |
+
+Gold goes to food, Paw Shields (40), paw tokens (30, up to 3 a day), and wardrobe items (hats 120 to 500, places 300 to 900). A walker at the default 8,000-step goal can buy the first hat in the first days and the whole wardrobe in about six weeks. Unit tests keep these limits in place.
 
 ---
 
-## 🛠️ Technical Details
+## 🛠️ Technical details
 
-This project was developed to learn and implement modern Android technologies:
+* **Language:** Kotlin
+* **UI:** Jetpack Compose with a custom "sticker storybook" design system (`ui/designsystem`), light and dark themes, Baloo 2 and Nunito fonts
+* **Architecture:** Clean Architecture + MVVM (Room/DataStore → repositories → `@HiltViewModel` `StateFlow` → Compose)
+* **Persistence:** Room and DataStore
+* **Dependency injection:** Hilt
+* **Background work:** a foreground step service, WorkManager (cat status, service watchdog) and coroutines
+* **Widgets:** Jetpack Glance
 
-*   **Language:** Kotlin
-*   **UI:** Jetpack Compose (Material 3 Design, Advanced Animations)
-*   **Database:** Room & DataStore (For local persistence)
-*   **Architecture:** MVVM & Clean Architecture (For organized and maintainable code)
-*   **Dependency Injection:** Hilt
-*   **Background Jobs:** WorkManager & Coroutines (For periodic reminders and state updates)
+### Build
+
+```bash
+./gradlew assembleDebug        # debug APK
+./gradlew testDebugUnitTest    # unit tests
+```
+
+### Store images
+
+The Play Store screenshots are taken on the emulator with made-up demo data. A debug-only receiver (`app/src/debug/.../demo/DemoDataReceiver.kt`, not included in release builds) fills the app with a six-week player, and `design/store/render.py` frames the captures:
+
+```bash
+adb shell am broadcast -n com.mert.paticat/.demo.DemoDataReceiver -a com.mert.paticat.demo.SEED --es lang en
+python design/store/render.py   # → design/store/final/{tr,en}/
+```
 
 ---
+
+## 🔒 Privacy
+
+WalkKittie has no ads, analytics or network SDKs. See the [privacy policy](docs/privacy-policy.html).
 
 ## 📄 License
 
 This project is part of my portfolio. Feel free to review the code for learning purposes.
-
-## 📲 WalkKittie
-
-[![Download on Google Play](https://img.shields.io/badge/Download_on_Google_Play-2ECC71?style=for-the-badge&logo=google-play&logoColor=white)](https://play.google.com/store/apps/details?id=com.mert.paticat)

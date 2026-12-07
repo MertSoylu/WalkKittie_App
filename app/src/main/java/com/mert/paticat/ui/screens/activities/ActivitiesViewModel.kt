@@ -9,6 +9,8 @@ import com.mert.paticat.domain.model.FishCatalog
 import com.mert.paticat.domain.model.FishSpecies
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.FishLogRepository
+import com.mert.paticat.domain.repository.ShopRepository
+import com.mert.paticat.domain.repository.TokenPurchaseResult
 import com.mert.paticat.utils.SoundEffect
 import com.mert.paticat.utils.SoundManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -28,16 +30,22 @@ class ActivitiesViewModel @Inject constructor(
     private val catRepository: CatRepository,
     private val fishLogRepository: FishLogRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
+    private val shopRepository: ShopRepository,
     private val soundManager: SoundManager
 ) : ViewModel() {
+
+    private val dailyCounters = combine(
+        userPreferencesRepository.fireflyGoldEarnedToday,
+        shopRepository.tokensBoughtToday()
+    ) { fireflyEarned, tokensBought -> fireflyEarned to tokensBought }
 
     val uiState: StateFlow<ActivitiesUiState> = combine(
         catRepository.getCat(),
         fishLogRepository.observeFishLog(),
         userPreferencesRepository.trailSolvedDate,
         userPreferencesRepository.fireflyBest,
-        userPreferencesRepository.fireflyGoldEarnedToday
-    ) { cat, fishLog, solvedDate, fireflyBest, fireflyEarned ->
+        dailyCounters
+    ) { cat, fishLog, solvedDate, fireflyBest, (fireflyEarned, tokensBought) ->
         val today = LocalDate.now()
         ActivitiesUiState(
             tokens = cat.playTokens,
@@ -50,7 +58,8 @@ class ActivitiesViewModel @Inject constructor(
             puzzleDay = today,
             puzzleSolvedToday = solvedDate == today.toString(),
             fireflyBest = fireflyBest,
-            fireflyGoldRemaining = (EconomyConfig.FIREFLY_DAILY_GOLD_CAP - fireflyEarned).coerceAtLeast(0)
+            fireflyGoldRemaining = (EconomyConfig.FIREFLY_DAILY_GOLD_CAP - fireflyEarned).coerceAtLeast(0),
+            tokensBoughtToday = tokensBought
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ActivitiesUiState())
 
@@ -68,6 +77,15 @@ class ActivitiesViewModel @Inject constructor(
             }
         }
         return true
+    }
+
+    /** Buys one play token with gold from the fishing screen. */
+    fun buyToken(onResult: (TokenPurchaseResult) -> Unit = {}) {
+        viewModelScope.launch {
+            val result = shopRepository.buyPlayToken()
+            soundManager.play(if (result == TokenPurchaseResult.BOUGHT) SoundEffect.COIN else SoundEffect.SOFT_REJECT)
+            onResult(result)
+        }
     }
 
     fun rollFish(): FishSpecies = FishCatalog.roll()
@@ -106,7 +124,7 @@ class ActivitiesViewModel @Inject constructor(
         if (practice) return
         viewModelScope.launch {
             if (userPreferencesRepository.claimTrailReward(LocalDate.now())) {
-                catRepository.addCoins(TRAIL_REWARD, EconomySource.ACTIVITY_REWARD, "trail_daily:$moves")
+                catRepository.addCoins(EconomyConfig.TRAIL_DAILY_GOLD, EconomySource.ACTIVITY_REWARD, "trail_daily:$moves")
             }
         }
     }
@@ -138,7 +156,7 @@ class ActivitiesViewModel @Inject constructor(
     fun startPurrLoop() = soundManager.startPurrLoop()
     fun stopPurrLoop() = soundManager.stopPurrLoop()
 
-    /** Computes Purr Break mood and coin rewards (including fair credit for 3-minute breaks). */
+    /** Computes Purr Break mood and coin rewards before the daily gold cap (fair credit for 3-minute breaks). */
     fun purrRewardFor(minutes: Int): Pair<Int, Int> {
         if (minutes <= 0) return 0 to 0
         val mood = minOf(minutes * 2, PURR_MOOD_CAP)
@@ -151,14 +169,24 @@ class ActivitiesViewModel @Inject constructor(
         return mood to coins
     }
 
-    fun purrFinished(minutes: Int) {
+    /**
+     * Pays a finished Purr Break. Mood is always given; gold stops at
+     * [EconomyConfig.PURR_DAILY_GOLD_CAP] per day so the timer cannot be left running to farm gold.
+     */
+    fun purrFinished(minutes: Int, onCoinsGranted: (Int) -> Unit = {}) {
         val (mood, coins) = purrRewardFor(minutes)
         if (mood <= 0 && coins <= 0) return
         soundManager.play(SoundEffect.CELEBRATE)
         viewModelScope.launch {
             catRepository.markUserInteraction()
             if (mood > 0) catRepository.updateMood(mood)
-            if (coins > 0) catRepository.addCoins(coins, EconomySource.ACTIVITY_REWARD, "purr")
+            val granted = userPreferencesRepository.claimPurrCoins(
+                today = LocalDate.now(),
+                requested = coins,
+                dailyCap = EconomyConfig.PURR_DAILY_GOLD_CAP
+            )
+            if (granted > 0) catRepository.addCoins(granted, EconomySource.ACTIVITY_REWARD, "purr")
+            onCoinsGranted(granted)
         }
     }
 
@@ -168,7 +196,6 @@ class ActivitiesViewModel @Inject constructor(
     }
 
     companion object {
-        const val TRAIL_REWARD = 15
         const val FIREFLY_MAX_PER_RUN = 15
         const val PURR_MOOD_CAP = 25
         private const val PUZZLE_SEED_MULTIPLIER = 1_000_003L

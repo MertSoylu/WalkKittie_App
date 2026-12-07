@@ -84,7 +84,7 @@
     <string name="pantry_feed_anyway">Yine de ver</string>
     <string name="tokens_label">Pati jetonu</string>
     <string name="tokens_explain_title">Pati jetonu nasıl kazanılır?</string>
-    <string name="tokens_explain_body">500 adımı geçen her aktif yürüyüş +1 jeton, 5 dk Süper pati temposu +1 bonus jeton ve günlük adım hedefini tamamlamak +1 jeton kazandırır.</string>
+    <string name="tokens_explain_body">500 adımı geçen her aktif yürüyüş +1 jeton, 5 dk Süper pati temposu +1 bonus jeton ve günlük adım hedefini tamamlamak +1 jeton kazandırır. Mama dükkânından da %1$d altına jeton alabilirsin (günde en fazla %2$d).</string>
     <string name="tokens_go_walk">Yürüyüşe çık</string>
 
     <!-- Rich cat dialogue pool -->
@@ -162,6 +162,7 @@
     <string name="purr_exhale">Nefes ver</string>
     <string name="purr_done">Dinlendik. Kedin çok mutlu!</string>
     <string name="purr_reward_summary">+%1$d keyif · +%2$d altın</string>
+    <string name="purr_reward_mood_only">+%1$d keyif · bugünkü altın sınırı doldu</string>
     <string name="purr_stop">Bitir</string>
     <string name="purr_leave_title">Molayı bitirelim mi?</string>
     <string name="purr_leave_body">Tamamlanan dakikaların ödülü kedine eklenecek.</string>
@@ -198,6 +199,14 @@
     <string name="freeze_max">Kalkan stoğu dolu</string>
     <string name="freeze_bought">Pati kalkanı eklendi!</string>
 
+    <!-- Play tokens bought with gold -->
+    <string name="token_buy_desc">1 jeton = 1 olta atışı. Günde en fazla %1$d tane alabilirsin.</string>
+    <string name="token_buy_left">bugün %1$d hak</string>
+    <string name="token_buy_limit">Yarın</string>
+    <string name="token_bought">Pati jetonu eklendi!</string>
+    <string name="token_buy_for">%1$d altına al</string>
+    <string name="token_limit_reached">Bugünkü jeton hakkın bitti. Yürüyüşle kazanmaya devam!</string>
+
     <!-- Bond & Sticker Album (Hatıra Defteri) -->
     <string name="bond_tier_1">Yeni arkadaş</string>
     <string name="bond_tier_2">Yürüyüş ortağı</string>
@@ -221,6 +230,18 @@
     <string name="sticker_fish_6_desc">6 farklı balık türü keşfet</string>
     <string name="sticker_fish_12">Büyük balıkçı</string>
     <string name="sticker_fish_12_desc">12 balık türünün tamamını keşfet</string>
+    <string name="sticker_walks_25">Yürüyüş tutkunu</string>
+    <string name="sticker_walks_25_desc">25 aktif yürüyüş tamamla</string>
+    <string name="sticker_20k_day">Dev adımlar</string>
+    <string name="sticker_20k_day_desc">Bir günde 20.000 adım at</string>
+    <string name="sticker_200km">Şehirler arası</string>
+    <string name="sticker_200km_desc">Toplam 200 km yürü</string>
+    <string name="sticker_walks_100">Yüz yürüyüş</string>
+    <string name="sticker_walks_100_desc">100 aktif yürüyüş tamamla</string>
+    <string name="sticker_streak_100">Yüz günlük efsane</string>
+    <string name="sticker_streak_100_desc">100 gün üst üste hedefi tamamla</string>
+    <string name="sticker_500km">Dünya gezgini</string>
+    <string name="sticker_500km_desc">Toplam 500 km yürü</string>
 
     <!-- History extras -->
     <string name="history_empty_title">Yolculuk bugün başlıyor!</string>

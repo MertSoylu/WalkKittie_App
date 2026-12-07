@@ -80,7 +80,7 @@
     <string name="pantry_feed_anyway">Feed anyway</string>
     <string name="tokens_label">Paw tokens</string>
     <string name="tokens_explain_title">How to earn paw tokens</string>
-    <string name="tokens_explain_body">Every active walk over 500 steps earns +1 token, 5 min at Super paws earns +1 bonus token, and hitting your daily step goal earns +1 token.</string>
+    <string name="tokens_explain_body">Every active walk over 500 steps earns +1 token, 5 min at Super paws earns +1 bonus token, and hitting your daily step goal earns +1 token. You can also buy a token for %1$d gold in the food shop (up to %2$d a day).</string>
     <string name="tokens_go_walk">Go for a walk</string>
 
     <!-- Rich cat dialogue pool -->
@@ -157,6 +157,7 @@
     <string name="purr_exhale">Breathe out</string>
     <string name="purr_done">Rested. Your cat is so happy!</string>
     <string name="purr_reward_summary">+%1$d mood · +%2$d gold</string>
+    <string name="purr_reward_mood_only">+%1$d mood · today\'s gold limit reached</string>
     <string name="purr_stop">Finish</string>
     <string name="purr_leave_title">End purr break early?</string>
     <string name="purr_leave_body">Completed minutes will still reward your cat.</string>
@@ -193,6 +194,14 @@
     <string name="freeze_max">Shield pouch is full</string>
     <string name="freeze_bought">Paw shield added!</string>
 
+    <!-- Play tokens bought with gold -->
+    <string name="token_buy_desc">1 token = 1 fishing cast. You can buy up to %1$d a day.</string>
+    <string name="token_buy_left">%1$d left today</string>
+    <string name="token_buy_limit">Tomorrow</string>
+    <string name="token_bought">Paw token added!</string>
+    <string name="token_buy_for">Buy for %1$d</string>
+    <string name="token_limit_reached">You\'ve bought all of today\'s tokens. Keep walking to earn more!</string>
+
     <!-- Bond & Sticker Album -->
     <string name="bond_tier_1">New friend</string>
     <string name="bond_tier_2">Walk buddy</string>
@@ -216,6 +225,18 @@
     <string name="sticker_fish_6_desc">Discover 6 fish species</string>
     <string name="sticker_fish_12">Master angler</string>
     <string name="sticker_fish_12_desc">Discover all 12 fish species</string>
+    <string name="sticker_walks_25">Walk lover</string>
+    <string name="sticker_walks_25_desc">Finish 25 active walks</string>
+    <string name="sticker_20k_day">Giant strides</string>
+    <string name="sticker_20k_day_desc">Hit 20,000 steps in a single day</string>
+    <string name="sticker_200km">City to city</string>
+    <string name="sticker_200km_desc">Walk 200 km in total</string>
+    <string name="sticker_walks_100">Hundred walks</string>
+    <string name="sticker_walks_100_desc">Finish 100 active walks</string>
+    <string name="sticker_streak_100">100-day legend</string>
+    <string name="sticker_streak_100_desc">Reach your goal 100 days in a row</string>
+    <string name="sticker_500km">Globetrotter</string>
+    <string name="sticker_500km_desc">Walk 500 km in total</string>
 
     <!-- History extras -->
     <string name="history_empty_title">Your journey starts today!</string>

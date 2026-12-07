@@ -39,6 +39,15 @@ object FishCatalog {
 
     fun byId(id: String): FishSpecies? = ALL.firstOrNull { it.id == id }
 
+    /** Average gold one cast earns if the catch is sold, from [RARITY_WEIGHTS] and uniform species picks. */
+    fun expectedSaleValue(): Double {
+        val totalWeight = RARITY_WEIGHTS.values.sum().toDouble()
+        return RARITY_WEIGHTS.entries.sumOf { (tier, weight) ->
+            val pool = ALL.filter { it.rarity == tier }
+            weight / totalWeight * pool.sumOf { it.coinValue } / pool.size
+        }
+    }
+
     /**
      * Picks a rarity tier by [RARITY_WEIGHTS], then a species of that tier uniformly.
      */

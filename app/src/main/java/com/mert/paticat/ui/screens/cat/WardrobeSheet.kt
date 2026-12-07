@@ -109,7 +109,7 @@ fun WardrobeSheet(
                         CoatGrid(coat, onCoat)
                         return@AnimatedContent
                     }
-                    val items = state.cosmeticShop.filter { it.cosmetic.category == cats[t] }
+                    val items = state.cosmeticShop.filter { it.cosmetic.category == cats[t] }.sortedBy { it.cosmetic.price }
                     val perRow = if (cats[t] == CosmeticCategory.SCENE) 2 else 3
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         items.chunked(perRow).forEachIndexed { r, row ->

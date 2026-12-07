@@ -82,6 +82,7 @@ fun PurrScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMode
     var phase by remember { mutableIntStateOf(0) } // 0 pick, 1 breathing, 2 done
     var left by remember { mutableIntStateOf(0) }
     var completedMinutes by remember { mutableIntStateOf(0) }
+    var grantedCoins by remember { mutableStateOf<Int?>(null) }
     var inhale by remember { mutableStateOf(true) }
     var askLeave by remember { mutableStateOf(false) }
     val breath = remember { Animatable(0f) }
@@ -123,13 +124,13 @@ fun PurrScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMode
         breathJob.cancelAndJoin()
         breath.animateTo(0f, tween(300))
         completedMinutes = minutes
-        viewModel.purrFinished(minutes)
+        viewModel.purrFinished(minutes) { grantedCoins = it }
         phase = 2
     }
 
     val total = minutes * 60
     val warm = if (phase == 1 && total > 0) 1f - left / total.toFloat() else if (phase == 2) 1f else 0f
-    val (earnedMood, earnedCoins) = viewModel.purrRewardFor(completedMinutes)
+    val earnedMood = viewModel.purrRewardFor(completedMinutes).first
 
     Box(
         Modifier.fillMaxSize().background(
@@ -196,10 +197,12 @@ fun PurrScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMode
             }
             if (phase == 1) {
                 Text(formatClock(left), style = MaterialTheme.typography.titleLarge, color = c.inkSoft)
-            } else if (phase == 2 && (earnedMood > 0 || earnedCoins > 0)) {
+            } else if (phase == 2 && earnedMood > 0 && grantedCoins != null) {
                 Spacer(Modifier.height(8.dp))
+                val coins = grantedCoins ?: 0
                 KittieTag(
-                    stringResource(R.string.purr_reward_summary, earnedMood, earnedCoins),
+                    if (coins > 0) stringResource(R.string.purr_reward_summary, earnedMood, coins)
+                    else stringResource(R.string.purr_reward_mood_only, earnedMood),
                     color = c.butter
                 )
             }
@@ -254,7 +257,7 @@ fun PurrScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewMode
                         val done = (total - left) / 60
                         if (done > 0) {
                             completedMinutes = done
-                            viewModel.purrFinished(done)
+                            viewModel.purrFinished(done) { grantedCoins = it }
                             phase = 2
                         } else {
                             onBack()

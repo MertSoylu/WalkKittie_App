@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug only: demo data for store screenshots. Never merged into release builds. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name=".demo.DemoDataReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.mert.paticat.demo.SEED" />
+                <action android:name="com.mert.paticat.demo.WALK" />
+                <action android:name="com.mert.paticat.demo.WALK_FEED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

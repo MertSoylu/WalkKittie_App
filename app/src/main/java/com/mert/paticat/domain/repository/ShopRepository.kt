@@ -3,6 +3,9 @@ package com.mert.paticat.domain.repository
 import com.mert.paticat.domain.model.ShopItem
 import kotlinx.coroutines.flow.Flow
 
+/** Outcome of buying a play token with gold. */
+enum class TokenPurchaseResult { BOUGHT, NOT_ENOUGH_GOLD, DAILY_LIMIT }
+
 /**
  * Food shop and pantry (inventory).
  */
@@ -18,4 +21,13 @@ interface ShopRepository {
      * Returns false if the item is not owned or the cat is already full.
      */
     suspend fun feedCatWithItem(item: ShopItem): Boolean
+
+    /** Gold-bought play tokens so far today. */
+    fun tokensBoughtToday(): Flow<Int>
+
+    /**
+     * Buys one play token for [com.mert.paticat.domain.model.EconomyConfig.PLAY_TOKEN_PRICE] gold,
+     * at most [com.mert.paticat.domain.model.EconomyConfig.PLAY_TOKEN_DAILY_LIMIT] times a day.
+     */
+    suspend fun buyPlayToken(): TokenPurchaseResult
 }

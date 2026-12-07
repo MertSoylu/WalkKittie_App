@@ -45,6 +45,7 @@ import com.mert.paticat.ui.designsystem.KittieToastHost
 import com.mert.paticat.ui.designsystem.StickerSurface
 import com.mert.paticat.ui.designsystem.ToastData
 import com.mert.paticat.ui.designsystem.dropIn
+import com.mert.paticat.ui.screens.activities.TokenGlyph
 import com.mert.paticat.ui.theme.Kittie
 import com.mert.paticat.ui.theme.contentOn
 
@@ -56,6 +57,7 @@ fun ShopSheet(
     onBuy: (String) -> Unit,
     onBuyAndFeed: (String) -> Unit,
     onBuyFreeze: () -> Unit,
+    onBuyToken: () -> Unit,
     toast: ToastData?,
 ) {
     val c = Kittie.colors
@@ -113,6 +115,41 @@ fun ShopSheet(
                             text = if (freezeFull) stringResource(R.string.ui_shop_full) else "${EconomyConfig.STREAK_FREEZE_PRICE}",
                             onClick = onBuyFreeze,
                             enabled = !freezeFull && canAffordFreeze,
+                            color = c.card,
+                            size = ButtonSize.Small
+                        )
+                    }
+                }
+
+                // Paw token: the repeatable gold sink, a few per day
+                Spacer(Modifier.height(12.dp))
+                val tokensLeft = (EconomyConfig.PLAY_TOKEN_DAILY_LIMIT - state.tokensBoughtToday).coerceAtLeast(0)
+                val canAffordToken = state.coins >= EconomyConfig.PLAY_TOKEN_PRICE
+                StickerSurface(
+                    Modifier.fillMaxWidth().dropIn(state.shop.size + 1, key = "shop"),
+                    color = c.mint,
+                    contentPadding = PaddingValues(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TokenGlyph(Modifier.size(30.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.tokens_label) + " · " + stringResource(R.string.token_buy_left, tokensLeft),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = contentOn(c.mint)
+                            )
+                            Text(
+                                stringResource(R.string.token_buy_desc, EconomyConfig.PLAY_TOKEN_DAILY_LIMIT),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = contentOn(c.mint).copy(alpha = 0.85f)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        KittieButton(
+                            text = if (tokensLeft == 0) stringResource(R.string.token_buy_limit) else "${EconomyConfig.PLAY_TOKEN_PRICE}",
+                            onClick = onBuyToken,
+                            enabled = tokensLeft > 0 && canAffordToken,
                             color = c.card,
                             size = ButtonSize.Small
                         )

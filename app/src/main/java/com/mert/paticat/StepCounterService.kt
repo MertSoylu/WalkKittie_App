@@ -26,6 +26,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.demo.DemoMode
 import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.HealthRepository
@@ -650,13 +651,14 @@ class StepCounterService : Service(), SensorEventListener {
                 PackageManager.PERMISSION_GRANTED
 
         fun hasStepSensor(context: Context): Boolean {
+            if (DemoMode.forcesStepSensor(context)) return true
             val sensors = context.getSystemService(SensorManager::class.java)
             return sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null ||
                 sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) != null
         }
 
         fun startService(context: Context) {
-            if (!hasActivityRecognition(context)) return
+            if (!hasActivityRecognition(context) || DemoMode.forcesStepSensor(context)) return
             try {
                 context.startForegroundService(
                     Intent(context, StepCounterService::class.java).setAction(ACTION_START)

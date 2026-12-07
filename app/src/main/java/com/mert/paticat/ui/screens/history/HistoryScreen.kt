@@ -10,9 +10,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -322,14 +324,17 @@ fun HistoryScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 StickerCatalog.ALL.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         row.forEach { sticker ->
                             val unlocked = sticker.id in s.unlockedStickerIds
                             StickerBadgeCard(
                                 sticker = sticker,
                                 unlocked = unlocked,
                                 onClick = { inspectedSticker = sticker },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f).fillMaxHeight()
                             )
                         }
                     }
@@ -448,7 +453,7 @@ private fun StickerBadgeCard(
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(sticker.titleRes), style = MaterialTheme.typography.titleSmall, color = contentOn(c.butter), maxLines = 1)
+                Text(stringResource(sticker.titleRes), style = MaterialTheme.typography.titleSmall, color = contentOn(c.butter), maxLines = 2)
                 Text("+${sticker.coinReward}", style = MaterialTheme.typography.labelSmall, color = contentOn(c.butter).copy(alpha = 0.8f))
             }
         }
@@ -492,7 +497,7 @@ private fun LockedStickerSlot(sticker: MilestoneSticker, onClick: () -> Unit, mo
             }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text(stringResource(sticker.titleRes), style = MaterialTheme.typography.titleSmall, color = c.inkSoft, maxLines = 1)
+                Text(stringResource(sticker.titleRes), style = MaterialTheme.typography.titleSmall, color = c.inkSoft, maxLines = 2)
                 Text("+${sticker.coinReward}", style = MaterialTheme.typography.labelSmall, color = c.inkFaint)
             }
         }

@@ -19,5 +19,9 @@ data class ActivitiesUiState(
     val puzzleDay: LocalDate = LocalDate.now(),
     val puzzleSolvedToday: Boolean = false,
     val fireflyBest: Int = 0,
-    val fireflyGoldRemaining: Int = EconomyConfig.FIREFLY_DAILY_GOLD_CAP
-)
+    val fireflyGoldRemaining: Int = EconomyConfig.FIREFLY_DAILY_GOLD_CAP,
+    val tokensBoughtToday: Int = 0
+) {
+    val canBuyToken: Boolean
+        get() = tokensBoughtToday < EconomyConfig.PLAY_TOKEN_DAILY_LIMIT
+}

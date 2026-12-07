@@ -14,7 +14,7 @@ data class CosmeticEntry(val cosmetic: Cosmetic, val owned: Boolean, val equippe
 
 enum class CatReaction {
     PURR, YUM, PET_LIMIT, BOUGHT, NOT_ENOUGH_GOLD, PANTRY_FULL, ALREADY_FULL,
-    COSMETIC_BOUGHT, EQUIPPED, UNEQUIPPED, FREEZE_BOUGHT
+    COSMETIC_BOUGHT, EQUIPPED, UNEQUIPPED, FREEZE_BOUGHT, TOKEN_BOUGHT, TOKEN_LIMIT
 }
 
 data class CatUiState(
@@ -33,6 +33,7 @@ data class CatUiState(
     val reactionId: Long = 0L,
     val lastFedItemId: String? = null,
     val playTokens: Int = 0,
+    val tokensBoughtToday: Int = 0,
     val equippedHatId: String? = null,
     val sceneId: String = CosmeticCatalog.SCENE_CUSHION.id,
     val owned: Set<String> = CosmeticCatalog.DEFAULT_OWNED_IDS,

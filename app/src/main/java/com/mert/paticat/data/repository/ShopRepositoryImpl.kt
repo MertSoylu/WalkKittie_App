@@ -2,15 +2,18 @@ package com.mert.paticat.data.repository
 
 import com.mert.paticat.data.local.dao.InventoryDao
 import com.mert.paticat.data.local.entity.InventoryEntity
+import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.ShopItem
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.ShopRepository
+import com.mert.paticat.domain.repository.TokenPurchaseResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,7 +24,8 @@ import javax.inject.Singleton
 @Singleton
 class ShopRepositoryImpl @Inject constructor(
     private val inventoryDao: InventoryDao,
-    private val catRepository: CatRepository
+    private val catRepository: CatRepository,
+    private val userPreferencesRepository: UserPreferencesRepository
 ) : ShopRepository {
 
     /** Serializes buy/feed so stock and gold checks cannot race each other. */
@@ -58,5 +62,25 @@ class ShopRepositoryImpl @Inject constructor(
         inventoryDao.decreaseQuantity(item.id)
         catRepository.addHungerAndMood(item.hungerRestore, item.moodBoost)
         true
+    }
+
+    override fun tokensBoughtToday(): Flow<Int> = userPreferencesRepository.tokensBoughtToday
+
+    override suspend fun buyPlayToken(): TokenPurchaseResult = shopMutex.withLock {
+        if (catRepository.getCatOnce().coins < EconomyConfig.PLAY_TOKEN_PRICE) {
+            return@withLock TokenPurchaseResult.NOT_ENOUGH_GOLD
+        }
+        val today = LocalDate.now()
+        if (!userPreferencesRepository.claimTokenPurchase(today, EconomyConfig.PLAY_TOKEN_DAILY_LIMIT)) {
+            return@withLock TokenPurchaseResult.DAILY_LIMIT
+        }
+        // Re-check after the reservation: gold may have been spent elsewhere in the meantime.
+        if (catRepository.getCatOnce().coins < EconomyConfig.PLAY_TOKEN_PRICE) {
+            userPreferencesRepository.releaseTokenPurchase(today)
+            return@withLock TokenPurchaseResult.NOT_ENOUGH_GOLD
+        }
+        catRepository.addCoins(-EconomyConfig.PLAY_TOKEN_PRICE, EconomySource.TOKEN_PURCHASE, "play_token")
+        catRepository.addPlayTokens(1)
+        TokenPurchaseResult.BOUGHT
     }
 }

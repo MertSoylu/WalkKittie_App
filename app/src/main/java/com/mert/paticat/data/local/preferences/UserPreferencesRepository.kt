@@ -63,6 +63,10 @@ class UserPreferencesRepository @Inject constructor(
     private val FIREFLY_BEST = intPreferencesKey("firefly_best")
     private val FIREFLY_GOLD_DATE = stringPreferencesKey("firefly_gold_date")
     private val FIREFLY_GOLD_TODAY = intPreferencesKey("firefly_gold_today")
+    private val PURR_GOLD_DATE = stringPreferencesKey("purr_gold_date")
+    private val PURR_GOLD_TODAY = intPreferencesKey("purr_gold_today")
+    private val TOKENS_BOUGHT_DATE = stringPreferencesKey("tokens_bought_date")
+    private val TOKENS_BOUGHT_TODAY = intPreferencesKey("tokens_bought_today")
     private val CAT_COAT = stringPreferencesKey("cat_coat")
     private val FIRST_INSTALL_DATE = stringPreferencesKey("first_install_date")
     private val GOAL_REWARDED_DATE = stringPreferencesKey("goal_rewarded_date")
@@ -180,6 +184,12 @@ class UserPreferencesRepository @Inject constructor(
             if (preferences[FIREFLY_GOLD_DATE] == LocalDate.now().toString()) preferences[FIREFLY_GOLD_TODAY] ?: 0 else 0
         }
 
+    /** Play tokens bought with gold today. */
+    val tokensBoughtToday: Flow<Int> = context.dataStore.data
+        .map { preferences ->
+            if (preferences[TOKENS_BOUGHT_DATE] == LocalDate.now().toString()) preferences[TOKENS_BOUGHT_TODAY] ?: 0 else 0
+        }
+
     val firstInstallDate: Flow<String> = context.dataStore.data
         .map { preferences -> preferences[FIRST_INSTALL_DATE].orEmpty() }
 
@@ -255,17 +265,48 @@ class UserPreferencesRepository @Inject constructor(
     /**
      * Atomically caps Firefly coins for [today] at [dailyCap]. Returns the actual coins allowed to be paid.
      */
-    suspend fun claimFireflyCoins(today: LocalDate, requested: Int, dailyCap: Int): Int {
+    suspend fun claimFireflyCoins(today: LocalDate, requested: Int, dailyCap: Int): Int =
+        claimDailyAllowance(FIREFLY_GOLD_DATE, FIREFLY_GOLD_TODAY, today, requested, dailyCap)
+
+    /** Atomically caps Purr Break coins for [today] at [dailyCap]. Returns the coins allowed to be paid. */
+    suspend fun claimPurrCoins(today: LocalDate, requested: Int, dailyCap: Int): Int =
+        claimDailyAllowance(PURR_GOLD_DATE, PURR_GOLD_TODAY, today, requested, dailyCap)
+
+    /** Reserves one gold-bought play token for [today]. Returns false once [dailyLimit] is reached. */
+    suspend fun claimTokenPurchase(today: LocalDate, dailyLimit: Int): Boolean =
+        claimDailyAllowance(TOKENS_BOUGHT_DATE, TOKENS_BOUGHT_TODAY, today, 1, dailyLimit) == 1
+
+    /** Gives back a reservation made by [claimTokenPurchase] when the purchase did not go through. */
+    suspend fun releaseTokenPurchase(today: LocalDate) {
+        val dayKey = today.toString()
+        context.dataStore.edit { prefs ->
+            if (prefs[TOKENS_BOUGHT_DATE] == dayKey) {
+                prefs[TOKENS_BOUGHT_TODAY] = ((prefs[TOKENS_BOUGHT_TODAY] ?: 0) - 1).coerceAtLeast(0)
+            }
+        }
+    }
+
+    /**
+     * Adds up to [requested] to a per-day counter stored under [dateKey]/[countKey], never past [dailyCap].
+     * The counter restarts when the stored date is not [today]. Returns the amount actually added.
+     */
+    private suspend fun claimDailyAllowance(
+        dateKey: Preferences.Key<String>,
+        countKey: Preferences.Key<Int>,
+        today: LocalDate,
+        requested: Int,
+        dailyCap: Int
+    ): Int {
         if (requested <= 0) return 0
         var granted = 0
         val dayKey = today.toString()
         context.dataStore.edit { prefs ->
-            val current = if (prefs[FIREFLY_GOLD_DATE] == dayKey) prefs[FIREFLY_GOLD_TODAY] ?: 0 else 0
+            val current = if (prefs[dateKey] == dayKey) prefs[countKey] ?: 0 else 0
             val remaining = (dailyCap - current).coerceAtLeast(0)
             granted = requested.coerceAtMost(remaining)
             if (granted > 0) {
-                prefs[FIREFLY_GOLD_DATE] = dayKey
-                prefs[FIREFLY_GOLD_TODAY] = current + granted
+                prefs[dateKey] = dayKey
+                prefs[countKey] = current + granted
             }
         }
         return granted
