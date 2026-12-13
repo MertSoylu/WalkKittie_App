@@ -109,7 +109,8 @@ p {{ margin-top: 22px; font-size: 38px; font-weight: 600; color: #4F6A73; }}
 
 
 def feature_html(headline: str, sub: str) -> str:
-    cat = (CUTOUTS / "cat_walk.png").as_uri()
+    cat = (CUTOUTS / "cat_leap.png").as_uri()
+    pal = (CUTOUTS / "cat_tuxedo_fishing.png").as_uri()
     hat = (CUTOUTS / "hat_straw.png").as_uri()
     fish = (CUTOUTS / "fish_golden_carp.png").as_uri()
     food = (CUTOUTS / "food_tuna.png").as_uri()
@@ -124,15 +125,18 @@ def feature_html(headline: str, sub: str) -> str:
   border: 4px solid {INK}; border-radius: 40px; background: {ACCENTS['tangerine']}; box-shadow: 0 5px 0 {INK}; }}
 h1 {{ margin-top: 26px; font-family: 'Baloo 2'; font-weight: 800; font-size: 74px; line-height: .98; white-space: nowrap; }}
 p {{ margin-top: 16px; font-size: 26px; font-weight: 700; color: #4F6A73; }}
-.cat {{ position: absolute; right: 70px; bottom: 6px; width: 380px; }}
+.cat {{ position: absolute; right: 120px; bottom: 30px; width: 330px; transform: rotate(-6deg); }}
+.pal {{ position: absolute; right: -18px; bottom: -8px; width: 185px; }}
+.fly {{ position: absolute; width: 18px; height: 18px; border-radius: 50%; background: #FFF6B0; box-shadow: 0 0 14px 7px rgba(247,212,104,.85); }}
 .hat {{ position: absolute; right: 168px; top: 64px; width: 175px; transform: rotate(-8deg); }}
-.fish {{ position: absolute; right: 440px; bottom: 40px; width: 120px; transform: rotate(-14deg); }}
+.fish {{ position: absolute; right: 380px; bottom: 14px; width: 120px; transform: rotate(-14deg); }}
 .food {{ position: absolute; right: 18px; top: 46px; width: 112px; transform: rotate(12deg); }}
 </style></head><body>
 <div class="sun"></div><div class="hill"></div>
 <div class="text"><span class="tag">WalkKittie</span><h1>{headline}</h1><p>{sub}</p></div>
 <img class="fish" src="{fish}"><img class="food" src="{food}">
-<img class="cat" src="{cat}"><img class="hat" src="{hat}">
+<img class="cat" src="{cat}"><img class="pal" src="{pal}">
+<span class="fly" style="right:520px;top:60px"></span><span class="fly" style="right:110px;top:150px"></span><span class="fly" style="right:330px;top:30px;transform:scale(.7)"></span>
 </body></html>"""
 
 

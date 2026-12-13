@@ -68,6 +68,19 @@ object WidgetUpdater {
         }
     }
 
+    /** Marks the Day-1 welcome widget task done whenever any widget is placed on the home screen. */
+    fun markWidgetPlaced(context: Context) {
+        val appContext = context.applicationContext ?: return
+        scope.launch {
+            runCatching {
+                EntryPointAccessors
+                    .fromApplication(appContext, WidgetEntryPoint::class.java)
+                    .userPreferencesRepository()
+                    .markWelcomeWidget()
+            }
+        }
+    }
+
     private suspend fun pushState(context: Context, cat: Cat) {
         val entryPoint = EntryPointAccessors.fromApplication(context, WidgetEntryPoint::class.java)
         val current = cat.decayedAt(System.currentTimeMillis())

@@ -36,17 +36,22 @@ class CosmeticRepositoryImpl @Inject constructor(
     override suspend fun buy(id: String): Boolean = buyMutex.withLock {
         val cosmetic = CosmeticCatalog.byId(id) ?: return@withLock false
         if (isOwned(id)) return@withLock false
-        if (catRepository.getCatOnce().coins < cosmetic.price) return@withLock false
-
-        catRepository.addCoins(-cosmetic.price, EconomySource.COSMETIC_PURCHASE, id)
-        unlockedItemDao.insertIfAbsent(
-            UnlockedItemEntity(
-                itemId = id,
-                category = cosmetic.category.name,
-                unlockedAt = System.currentTimeMillis(),
-                count = 1
+        if (!catRepository.spendCoins(cosmetic.price, EconomySource.COSMETIC_PURCHASE, id)) {
+            return@withLock false
+        }
+        try {
+            unlockedItemDao.insertIfAbsent(
+                UnlockedItemEntity(
+                    itemId = id,
+                    category = cosmetic.category.name,
+                    unlockedAt = System.currentTimeMillis(),
+                    count = 1
+                )
             )
-        )
+        } catch (e: Throwable) {
+            catRepository.addCoins(cosmetic.price, EconomySource.COSMETIC_PURCHASE, "refund:$id")
+            throw e
+        }
         true
     }
 

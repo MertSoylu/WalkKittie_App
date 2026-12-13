@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -123,6 +124,7 @@ fun GoalPicker(goal: Int, onGoal: (Int) -> Unit, modifier: Modifier = Modifier) 
 @Composable
 private fun ChunkySlider(fraction: Float, onFraction: (Float) -> Unit) {
     val c = Kittie.colors
+    val currentOnFraction by rememberUpdatedState(onFraction)
     var dragging by remember { mutableStateOf(false) }
     val shown by animateFloatAsState(fraction.coerceIn(0f, 1f), if (dragging) Motion.press() else Motion.pop(), label = "f")
     val knobScale by animateFloatAsState(if (dragging) 1.22f else 1f, Motion.jelly(), label = "k")
@@ -132,7 +134,7 @@ private fun ChunkySlider(fraction: Float, onFraction: (Float) -> Unit) {
             .fillMaxWidth()
             .height(40.dp)
             .pointerInput(Unit) {
-                detectTapGestures { o -> onFraction(((o.x - knob.toPx() / 2) / (size.width - knob.toPx())).coerceIn(0f, 1f)) }
+                detectTapGestures { o -> currentOnFraction(((o.x - knob.toPx() / 2) / (size.width - knob.toPx())).coerceIn(0f, 1f)) }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
@@ -140,7 +142,7 @@ private fun ChunkySlider(fraction: Float, onFraction: (Float) -> Unit) {
                     onDragEnd = { dragging = false },
                     onDragCancel = { dragging = false }
                 ) { change, _ ->
-                    onFraction(((change.position.x - knob.toPx() / 2) / (size.width - knob.toPx())).coerceIn(0f, 1f))
+                    currentOnFraction(((change.position.x - knob.toPx() / 2) / (size.width - knob.toPx())).coerceIn(0f, 1f))
                 }
             },
         contentAlignment = Alignment.CenterStart

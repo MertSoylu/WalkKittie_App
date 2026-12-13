@@ -52,6 +52,10 @@ Clean Architecture + MVVM. Flow: Room/DataStore → Repository (`data/repository
 ### Dependency Versions
 - All library versions in `gradle/libs.versions.toml`; update only there. Exception: WorkManager + hilt-work are declared inline in `app/build.gradle.kts` — keep them there.
 
+### Git
+- After every commit, always push to `origin main` (`git push origin HEAD:main`, fast-forward), and move local `main` too.
+  Work happens on `release/*` branches. If origin/main has diverged, never force-push: ask first.
+
 ## Response Efficiency
 
 - Default: concise (max 250 words). No explanations unless requested.

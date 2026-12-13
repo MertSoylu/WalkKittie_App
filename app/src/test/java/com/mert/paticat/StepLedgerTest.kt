@@ -94,7 +94,48 @@ class StepLedgerTest {
 
         verify(catRepository).addCoins(1, EconomySource.STEP_REWARD, null)
         assertEquals(150L, stored!!.rewardedSteps)
-        verify(stepCounterManager).updateLiveSteps(250)
+        verify(stepCounterManager).updateLiveSteps(day1, 250)
+    }
+
+    @Test
+    fun `passive steps taken before a walk do not leak into the walk and still earn passive gold later`() = runTest {
+        // 140 passive steps first (below 150 threshold -> 0 coins, rewardedSteps = 0)
+        ledger.recordCounter(reading = 5_000L, elapsedMs = 1_000L, today = day1)
+        ledger.recordCounter(reading = 5_140L, elapsedMs = 2_000L, today = day1)
+        assertEquals(0L, stored!!.rewardedSteps)
+
+        // Start a walk and take 10 steps -> only those 10 steps go to the walk!
+        whenever(walkSessionManager.consumeSteps(any(), any())).thenReturn(true)
+        ledger.recordCounter(reading = 5_150L, elapsedMs = 3_000L, today = day1)
+        verify(walkSessionManager).consumeSteps(from = 140L, to = 150L)
+        assertEquals(10L, stored!!.rewardedSteps)
+        verify(catRepository, never()).addCoins(any(), any(), anyOrNull())
+
+        // Walk ends; 10 more passive steps finish the 140 + 10 = 150 passive step coin
+        whenever(walkSessionManager.consumeSteps(any(), any())).thenReturn(false)
+        ledger.recordCounter(reading = 5_160L, elapsedMs = 4_000L, today = day1)
+        verify(catRepository).addCoins(1, EconomySource.STEP_REWARD, null)
+        assertEquals(160L, stored!!.rewardedSteps)
+    }
+
+    @Test
+    fun `restoring without step prefs while today has seeded steps does not double-pay gold`() = runTest {
+        whenever(dao.getStatsForDateOnce(day1)).thenReturn(DailyStatsEntity(date = day1, steps = 600))
+
+        ledger.recordCounter(reading = 1_000L, elapsedMs = 5_000L, today = day1)
+
+        verify(catRepository, never()).addCoins(any(), any(), anyOrNull())
+        assertEquals(600L, stored!!.steps)
+        assertEquals(600L, stored!!.rewardedSteps)
+    }
+
+    @Test
+    fun `reset clears persisted step baseline`() = runTest {
+        whenever(stateStore.clear()).thenReturn(true)
+
+        ledger.reset()
+
+        verify(stateStore).clear()
     }
 
     @Test

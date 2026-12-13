@@ -19,8 +19,17 @@ interface CatRepository {
 
     suspend fun updateCat(cat: Cat)
 
+    /** Updates only the cat's name without overwriting coins, hunger, mood, or tokens. */
+    suspend fun updateCatName(name: String)
+
     /** Adds (or subtracts, for negative amounts) gold, clamped to 0..MAX_GOLD, and logs the change. */
     suspend fun addCoins(amount: Int, source: EconomySource, note: String? = null)
+
+    /**
+     * Atomically checks affordability and deducts [amount] gold inside the coins lock.
+     * Returns false without modifying the balance if [amount] is negative or exceeds current gold.
+     */
+    suspend fun spendCoins(amount: Int, source: EconomySource, note: String? = null): Boolean
 
     /** Adds [delta] to mood (clamped 0..100). */
     suspend fun updateMood(delta: Int)

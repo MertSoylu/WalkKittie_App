@@ -15,9 +15,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** Live step total tagged with the local date (yyyy-MM-dd) it belongs to. */
+data class LiveStepReading(val date: String, val steps: Int)
 
 /**
  * Control plane for step counting: the persisted on/off switch, starting and stopping
@@ -33,9 +40,14 @@ class StepCounterManager @Inject constructor(
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val controlMutex = Mutex()
 
     /** Whether the user has step counting switched on. */
     val enabled: Flow<Boolean> = userPreferencesRepository.stepCountingEnabled
+
+    private val _liveStepReading = MutableStateFlow<LiveStepReading?>(null)
+    /** Live steps with the date they belong to, so screens ignore yesterday's value after midnight. */
+    val liveStepReading: StateFlow<LiveStepReading?> = _liveStepReading.asStateFlow()
 
     private val _liveSteps = MutableStateFlow(0)
     val liveSteps: StateFlow<Int> = _liveSteps.asStateFlow()
@@ -51,7 +63,22 @@ class StepCounterManager @Inject constructor(
     suspend fun isEnabled(): Boolean = enabled.first()
 
     fun updateLiveSteps(steps: Int) {
-        _liveSteps.value = steps
+        updateLiveSteps(LocalDate.now().toString(), steps)
+    }
+
+    fun updateLiveSteps(date: String, steps: Int) {
+        val clamped = steps.coerceAtLeast(0)
+        _liveStepReading.value = LiveStepReading(date, clamped)
+        _liveSteps.value = clamped
+    }
+
+    /** Clears the live reading if it belongs to an earlier day (e.g. midnight rollover before first step). */
+    fun clearLiveStepsIfStale(today: String) {
+        val current = _liveStepReading.value
+        if (current != null && current.date != today) {
+            _liveStepReading.value = LiveStepReading(today, 0)
+            _liveSteps.value = 0
+        }
     }
 
     fun hasStepSensor(): Boolean = StepCounterService.hasStepSensor(context)
@@ -59,12 +86,12 @@ class StepCounterManager @Inject constructor(
     fun hasPermission(): Boolean = StepCounterService.hasActivityRecognition(context)
 
     /** Flips the switch. Returns the new enabled state. Must be called from a coroutine. */
-    suspend fun toggleStepCounting(): Boolean {
-        return if (isEnabled()) {
-            stopStepCounting()
+    suspend fun toggleStepCounting(): Boolean = controlMutex.withLock {
+        if (isEnabled()) {
+            stopStepCountingLocked()
             false
         } else {
-            startStepCounting()
+            startStepCountingLocked()
             true
         }
     }
@@ -72,35 +99,47 @@ class StepCounterManager @Inject constructor(
     /** Persists "on", then starts the service when the sensor and permission allow it. */
     fun startStepCounting() {
         scope.launch {
-            userPreferencesRepository.updateStepCountingEnabled(true)
-            startTracking()
+            controlMutex.withLock { startStepCountingLocked() }
         }
     }
 
     /** Persists "off", then stops the service and the watchdog. */
     fun stopStepCounting() {
         scope.launch {
-            userPreferencesRepository.updateStepCountingEnabled(false)
-            StepCounterService.stopService(context)
-            StepWatchdogWorker.cancel(context)
-            _liveSteps.value = 0
+            controlMutex.withLock { stopStepCountingLocked() }
         }
+    }
+
+    private suspend fun startStepCountingLocked() {
+        userPreferencesRepository.updateStepCountingEnabled(true)
+        startTracking()
+    }
+
+    private suspend fun stopStepCountingLocked() {
+        userPreferencesRepository.updateStepCountingEnabled(false)
+        StepCounterService.stopService(context)
+        StepWatchdogWorker.cancel(context)
+        _liveStepReading.value = null
+        _liveSteps.value = 0
     }
 
     /** Stops the service and zeroes live steps without touching persisted defaults (used on full reset). */
     fun resetForDataWipe() {
         StepCounterService.stopService(context)
         StepWatchdogWorker.cancel(context)
+        _liveStepReading.value = null
         _liveSteps.value = 0
     }
 
-    /** Re-arms tracking on app start if the user left it enabled. */
+    /** Re-arms tracking on app start or when permission is newly granted, if the user left it enabled. */
     fun startServiceIfEnabled() {
         scope.launch {
-            try {
-                if (isEnabled()) startTracking()
-            } catch (e: Exception) {
-                Log.e(TAG, "Error checking/starting step counter", e)
+            controlMutex.withLock {
+                try {
+                    if (isEnabled()) startTracking()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error checking/starting step counter", e)
+                }
             }
         }
     }

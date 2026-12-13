@@ -84,9 +84,14 @@ class OnboardingViewModel @Inject constructor(
             try {
                 val name = userName.trim()
                 val cat = catName.trim().ifEmpty { Cat().name }
+                val safeGoal = stepGoal.coerceIn(MIN_STEP_GOAL, MAX_STEP_GOAL)
+
+                userProfileRepository.initializeProfileIfNeeded()
+                val profile = userProfileRepository.getUserProfileOnce() ?: UserProfile()
+                userProfileRepository.upsertProfile(profile.copy(name = name, dailyStepGoal = safeGoal))
 
                 catRepository.initializeCat()
-                catRepository.updateCat(catRepository.getCatOnce().copy(name = cat))
+                catRepository.updateCatName(cat)
 
                 // Welcome Starter Pack: seed pantry so brand-new users can feed their cat immediately!
                 if (inventoryDao.getItem(ShopItem.DRY_FOOD.id) == null) {
@@ -95,10 +100,6 @@ class OnboardingViewModel @Inject constructor(
                 if (inventoryDao.getItem(ShopItem.CANNED_FOOD.id) == null) {
                     inventoryDao.upsert(InventoryEntity(ShopItem.CANNED_FOOD.id, STARTER_CANNED_FOOD))
                 }
-
-                userProfileRepository.initializeProfileIfNeeded()
-                val profile = userProfileRepository.getUserProfileOnce() ?: UserProfile()
-                userProfileRepository.upsertProfile(profile.copy(name = name, dailyStepGoal = stepGoal))
 
                 userPreferencesRepository.setUserName(name)
                 userPreferencesRepository.setOnboardingCompleted(true)
@@ -121,5 +122,7 @@ class OnboardingViewModel @Inject constructor(
         const val TAG = "OnboardingViewModel"
         const val STARTER_DRY_FOOD = 2
         const val STARTER_CANNED_FOOD = 1
+        const val MIN_STEP_GOAL = 2_000
+        const val MAX_STEP_GOAL = 30_000
     }
 }

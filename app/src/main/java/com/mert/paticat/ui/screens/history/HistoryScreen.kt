@@ -77,6 +77,8 @@ import com.mert.paticat.ui.designsystem.RollingNumber
 import com.mert.paticat.ui.designsystem.SectionHeader
 import com.mert.paticat.ui.designsystem.StepBars
 import com.mert.paticat.ui.designsystem.StickerSurface
+import com.mert.paticat.ui.designsystem.enamel
+import com.mert.paticat.ui.designsystem.StageLight
 import com.mert.paticat.ui.designsystem.dropIn
 import com.mert.paticat.ui.designsystem.rememberNumberFormat
 import com.mert.paticat.ui.screens.main.BottomBarSpace
@@ -150,7 +152,10 @@ fun HistoryScreen(
         if (s.isEmptyHistory) {
             StickerSurface(Modifier.fillMaxWidth().dropIn(1), color = c.butter, corner = 30.dp, contentPadding = PaddingValues(22.dp)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    LivingCat(CatState.EXCITED, 90, size = 150.dp, hearts = false)
+                    Box {
+                        StageLight(Modifier.matchParentSize(), Color.White)
+                        LivingCat(CatState.EXCITED, 90, size = 150.dp, hearts = false)
+                    }
                     Spacer(Modifier.height(10.dp))
                     Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.headlineSmall, color = contentOn(c.butter), textAlign = TextAlign.Center)
                     Spacer(Modifier.height(6.dp))
@@ -212,7 +217,13 @@ fun HistoryScreen(
                     Spacer(Modifier.height(18.dp))
                     AnimatedContent(
                         targetState = Triple(s.range, s.periodOffset, s.days),
-                        transitionSpec = { fadeIn(Motion.fade(220)).togetherWith(fadeOut(Motion.fade(120))) },
+                        transitionSpec = {
+                            val direction = if (targetState.second < initialState.second) -1 else 1
+                            (androidx.compose.animation.slideInHorizontally(Motion.slide) { direction * it / 5 } +
+                                fadeIn(Motion.fade(260))).togetherWith(
+                                androidx.compose.animation.slideOutHorizontally(Motion.slide) { -direction * it / 6 } +
+                                    fadeOut(Motion.fade(140)))
+                        },
                         contentKey = { it.first to it.second },
                         label = "chart"
                     ) { (range, offset, days) ->
@@ -519,7 +530,7 @@ private fun StickerMedallion(unlocked: Boolean) {
             flip.animateTo(0f, spring(0.55f, 140f))
         }
     }
-    val face = flip.value < 90f
+    val face by remember { androidx.compose.runtime.derivedStateOf { flip.value < 90f } }
     Box(
         Modifier
             .size(112.dp)
@@ -529,7 +540,7 @@ private fun StickerMedallion(unlocked: Boolean) {
             }
             .drawBehind { drawCircle(c.shadow, radius = size.minDimension / 2f, center = center + Offset(0f, 4.dp.toPx())) }
             .clip(CircleShape)
-            .background(if (!face) c.tangerine else if (unlocked) c.butter else c.paperDeep)
+            .enamel(if (!face) c.tangerine else if (unlocked) c.butter else c.paperDeep, 56.dp)
             .border(2.5.dp, c.line, CircleShape),
         contentAlignment = Alignment.Center
     ) {
@@ -559,7 +570,7 @@ private fun StatTile(icon: ImageVector, tint: Color, label: String, value: Strin
     StickerSurface(modifier, contentPadding = PaddingValues(16.dp)) {
         Column {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).background(tint).border(2.dp, c.line, CircleShape),
+                Modifier.size(36.dp).clip(CircleShape).enamel(tint, 18.dp).border(2.dp, c.line, CircleShape),
                 contentAlignment = Alignment.Center
             ) { Icon(icon, null, tint = c.onAccent, modifier = Modifier.size(20.dp)) }
             Spacer(Modifier.height(12.dp))

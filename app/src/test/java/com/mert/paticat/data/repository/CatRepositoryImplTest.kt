@@ -8,10 +8,14 @@ import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.EconomySource
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.inOrder
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -95,5 +99,73 @@ class CatRepositoryImplTest {
 
         verify(catDao, never()).updateCoins(any())
         verify(economyEventDao, never()).insertEvent(any())
+    }
+
+    @Test
+    fun `spendCoins deducts atomically when affordable and logs negative delta`() = runTest {
+        whenever(catDao.getCatOnce()).thenReturn(CatEntity(coins = 50))
+
+        val ok = repository.spendCoins(40, EconomySource.STREAK_FREEZE_PURCHASE, "shield")
+
+        assertTrue(ok)
+        verify(catDao).updateCoins(10)
+        val captor = argumentCaptor<EconomyEventEntity>()
+        verify(economyEventDao).insertEvent(captor.capture())
+        assertEquals(-40, captor.firstValue.delta)
+        assertEquals(50, captor.firstValue.balanceBefore)
+        assertEquals(10, captor.firstValue.balanceAfter)
+    }
+
+    @Test
+    fun `spendCoins returns false and changes nothing when gold is insufficient or negative`() = runTest {
+        whenever(catDao.getCatOnce()).thenReturn(CatEntity(coins = 30))
+
+        assertFalse(repository.spendCoins(40, EconomySource.STREAK_FREEZE_PURCHASE))
+        assertFalse(repository.spendCoins(-10, EconomySource.STREAK_FREEZE_PURCHASE))
+
+        verify(catDao, never()).updateCoins(any())
+        verify(economyEventDao, never()).insertEvent(any())
+    }
+
+    @Test
+    fun `addHungerAndMood persists pending decay before adding delta`() = runTest {
+        val lastUpdated = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(5)
+        whenever(catDao.getCatOnce()).thenReturn(CatEntity(hunger = 100, mood = 100, lastUpdated = lastUpdated))
+        whenever(catDao.applyDecay(any(), any(), any(), any())).thenReturn(1)
+
+        repository.addHungerAndMood(hungerDelta = 45, moodDelta = 8)
+
+        val order = inOrder(catDao)
+        order.verify(catDao).applyDecay(
+            hungerLoss = eq(15),
+            moodLoss = eq(5),
+            expectedLastUpdated = eq(lastUpdated),
+            newLastUpdated = eq(lastUpdated + TimeUnit.HOURS.toMillis(5))
+        )
+        order.verify(catDao).addHungerAndMood(45, 8)
+    }
+
+    @Test
+    fun `decreaseHungerOverTime re-anchors lastUpdated when device clock moves backwards`() = runTest {
+        val futureUpdated = System.currentTimeMillis() + TimeUnit.HOURS.toMillis(4)
+        whenever(catDao.getCatOnce()).thenReturn(CatEntity(hunger = 80, mood = 80, lastUpdated = futureUpdated))
+        whenever(catDao.applyDecay(any(), any(), any(), any())).thenReturn(1)
+
+        repository.decreaseHungerOverTime()
+
+        verify(catDao).applyDecay(
+            hungerLoss = eq(0),
+            moodLoss = eq(0),
+            expectedLastUpdated = eq(futureUpdated),
+            newLastUpdated = any()
+        )
+    }
+
+    @Test
+    fun `updateCatName uses targeted name update without overwriting full row`() = runTest {
+        repository.updateCatName("Tarçın")
+
+        verify(catDao).updateName("Tarçın")
+        verify(catDao, never()).updateCat(any())
     }
 }

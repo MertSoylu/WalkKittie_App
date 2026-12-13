@@ -61,7 +61,7 @@ class SceneWidget : GlanceAppWidget() {
         provideContent {
             val size = LocalSize.current
             val bar = 38.dp
-            val catSize = minOf(size.height - bar - 8.dp, size.width * 0.42f)
+            val catSize = minOf(size.height - bar - 8.dp, size.width * 0.42f).coerceAtLeast(24.dp)
             StickerFrame(fill = WidgetColors.card, onClick = openCat, corner = 24.dp) {
                 Box(GlanceModifier.fillMaxSize()) {
                     Image(ImageProvider(s.sceneRes), null, GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)

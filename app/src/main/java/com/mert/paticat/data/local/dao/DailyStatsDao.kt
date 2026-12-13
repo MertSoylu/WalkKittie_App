@@ -43,4 +43,7 @@ interface DailyStatsDao {
 
     @Query("UPDATE daily_stats SET caloriesBurned = :calories WHERE date = :date")
     suspend fun updateCalories(date: String, calories: Int)
+
+    @Query("UPDATE daily_stats SET stepGoal = :stepGoal WHERE date = :date")
+    suspend fun updateStepGoal(date: String, stepGoal: Int)
 }

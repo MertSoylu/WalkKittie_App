@@ -10,12 +10,16 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mert.paticat.StepCounterManager
+import com.mert.paticat.StepCounterService
 import com.mert.paticat.data.local.preferences.DistanceUnit
 import com.mert.paticat.data.local.preferences.ThemeMode
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
+import com.mert.paticat.domain.model.EconomyConfig
+import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.UserProfile
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.DataResetRepository
+import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.UserProfileRepository
 import com.mert.paticat.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,8 +29,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 @HiltViewModel
@@ -35,6 +41,7 @@ class SettingsViewModel @Inject constructor(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val userProfileRepository: UserProfileRepository,
     private val catRepository: CatRepository,
+    private val healthRepository: HealthRepository,
     private val stepCounterManager: StepCounterManager,
     private val dataResetRepository: DataResetRepository
 ) : ViewModel() {
@@ -93,7 +100,11 @@ class SettingsViewModel @Inject constructor(
     )
 
     fun refreshSystemStatus() {
-        systemStatus.value = readSystemStatus()
+        val status = readSystemStatus()
+        systemStatus.value = status
+        if (status.hasStepPermission && !StepCounterService.isRunning) {
+            stepCounterManager.startServiceIfEnabled()
+        }
     }
 
     fun setUserName(v: String) {
@@ -109,16 +120,35 @@ class SettingsViewModel @Inject constructor(
         if (name.isEmpty()) return
         viewModelScope.launch {
             catRepository.initializeCat()
-            val cat = catRepository.getCatOnce()
-            catRepository.updateCat(cat.copy(name = name))
+            catRepository.updateCatName(name)
         }
     }
 
     fun setStepGoal(v: Int) {
+        val clamped = v.coerceIn(MIN_STEP_GOAL, MAX_STEP_GOAL)
         viewModelScope.launch {
             userProfileRepository.initializeProfileIfNeeded()
-            userProfileRepository.updateStepGoal(v)
+            userProfileRepository.updateStepGoal(clamped)
+            // Keep today's daily_stats goal in sync so StreakCalculator matches the updated goal
+            // while leaving past days' historical snapshots untouched.
+            healthRepository.updateTodayStepGoal(clamped)
+            val today = LocalDate.now()
+            val todaySteps = healthRepository.getTodayStats().first().steps
+            if (todaySteps >= clamped && userPreferencesRepository.claimDailyGoalReward(today)) {
+                catRepository.addCoins(
+                    amount = EconomyConfig.DAILY_GOAL_GOLD_REWARD,
+                    source = EconomySource.DAILY_GOAL_REWARD,
+                    note = today.toString()
+                )
+                catRepository.addPlayTokens(EconomyConfig.DAILY_GOAL_TOKEN_REWARD)
+            }
             WidgetUpdater.refreshFromStorage(context)
+        }
+    }
+
+    fun markWidgetAdded() {
+        viewModelScope.launch {
+            userPreferencesRepository.markWelcomeWidget()
         }
     }
 
@@ -242,5 +272,7 @@ class SettingsViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "SettingsViewModel"
+        const val MIN_STEP_GOAL = 2_000
+        const val MAX_STEP_GOAL = 30_000
     }
 }

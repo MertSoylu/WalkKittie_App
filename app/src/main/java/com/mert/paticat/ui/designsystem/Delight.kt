@@ -164,9 +164,9 @@ fun rememberDeviceTilt(): State<Offset> {
 fun HoloFoil(modifier: Modifier = Modifier, strength: Float = 1f) {
     val reduced = LocalReducedMotion.current
     val tilt by rememberDeviceTilt()
-    val drift = if (reduced) 0.5f else {
+    val movement = if (reduced) null else {
         val t = rememberInfiniteTransition(label = "holo")
-        t.animateFloat(0f, 1f, infiniteRepeatable(tween(6400, easing = LinearEasing), RepeatMode.Reverse), label = "d").value
+        t.animateFloat(0f, 1f, infiniteRepeatable(tween(6400, easing = LinearEasing), RepeatMode.Reverse), label = "d")
     }
     val rainbow = remember {
         listOf(
@@ -178,7 +178,7 @@ fun HoloFoil(modifier: Modifier = Modifier, strength: Float = 1f) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        val phase = 0.15f + drift * 0.7f + tilt.x * 0.45f - tilt.y * 0.25f
+        val phase = 0.15f + (movement?.value ?: 0.5f) * 0.7f + tilt.x * 0.45f - tilt.y * 0.25f
         val x0 = -w * 1.1f + phase * w * 2.2f
         drawRect(
             Brush.linearGradient(rainbow, start = Offset(x0, 0f), end = Offset(x0 + w * 0.95f, h)),
@@ -198,19 +198,24 @@ fun HoloFoil(modifier: Modifier = Modifier, strength: Float = 1f) {
 
 private val GlintSpots = listOf(0.16f to 0.28f, 0.42f to 0.72f, 0.78f to 0.22f, 0.9f to 0.7f, 0.6f to 0.45f)
 
-/** Four-point twinkle star. */
-fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
-    val r = radius
-    val k = r * 0.22f
-    val p = Path().apply {
-        moveTo(center.x, center.y - r)
-        quadraticTo(center.x + k, center.y - k, center.x + r, center.y)
-        quadraticTo(center.x + k, center.y + k, center.x, center.y + r)
-        quadraticTo(center.x - k, center.y + k, center.x - r, center.y)
-        quadraticTo(center.x - k, center.y - k, center.x, center.y - r)
+// Share one unit path across the glints on every frame.
+private val sparkleShape by lazy {
+    Path().apply {
+        moveTo(0f, -1f)
+        quadraticTo(0.22f, -0.22f, 1f, 0f)
+        quadraticTo(0.22f, 0.22f, 0f, 1f)
+        quadraticTo(-0.22f, 0.22f, -1f, 0f)
+        quadraticTo(-0.22f, -0.22f, 0f, -1f)
         close()
     }
-    drawPath(p, color)
+}
+
+fun DrawScope.drawSparkle(center: Offset, radius: Float, color: Color) {
+    if (radius <= 0f) return
+    withTransform({
+        translate(center.x, center.y)
+        scale(radius, radius, Offset.Zero)
+    }) { drawPath(sparkleShape, color) }
 }
 
 /** Five-point star path centred on [c] (used for milestone stars). */

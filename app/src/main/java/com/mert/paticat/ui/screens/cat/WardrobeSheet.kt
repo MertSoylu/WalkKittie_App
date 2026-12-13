@@ -59,6 +59,9 @@ import com.mert.paticat.ui.designsystem.KittieToastHost
 import com.mert.paticat.ui.designsystem.LocalCatCoat
 import com.mert.paticat.ui.designsystem.SceneBackdrop
 import com.mert.paticat.ui.designsystem.StickerSurface
+import androidx.compose.ui.graphics.Color
+import com.mert.paticat.ui.designsystem.StageLight
+import com.mert.paticat.ui.designsystem.SceneAmbience
 import com.mert.paticat.ui.designsystem.ToastData
 import com.mert.paticat.ui.designsystem.coatDrawable
 import com.mert.paticat.ui.designsystem.dropIn
@@ -198,10 +201,11 @@ private fun CoatGrid(current: CatCoat, onCoat: (CatCoat) -> Unit) {
                         contentPadding = PaddingValues(8.dp)
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                            Image(
-                                painterResource(coatDrawable(R.drawable.cat_happy, coat)), null,
-                                Modifier.fillMaxWidth().aspectRatio(1f).padding(4.dp)
-                            )
+                            Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                                if (selected) StageLight(Modifier.matchParentSize(), Color.White)
+                                Image(painterResource(coatDrawable(R.drawable.cat_happy, coat)), null,
+                                    Modifier.fillMaxSize().padding(4.dp))
+                            }
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 stringResource(coatName(coat)), style = MaterialTheme.typography.titleSmall,
@@ -246,8 +250,11 @@ private fun CosmeticCard(e: CosmeticEntry, onClick: () -> Unit, modifier: Modifi
                 Modifier.fillMaxWidth().aspectRatio(if (scene) 1.4f else 1f).clip(RoundedCornerShape(14.dp))
                     .alpha(if (e.owned || e.canAfford) 1f else 0.8f)
             ) {
-                if (scene) SceneBackdrop(e.cosmetic.id, Modifier.fillMaxSize())
-                else {
+                if (scene) {
+                    SceneBackdrop(e.cosmetic.id, Modifier.fillMaxSize())
+                    if (e.equipped) SceneAmbience(e.cosmetic.id, Modifier.fillMaxSize())
+                } else {
+                    if (e.equipped) StageLight(Modifier.matchParentSize(), Color.White)
                     Box(Modifier.fillMaxSize().padding(bottom = 2.dp), contentAlignment = Alignment.BottomCenter) {
                         Box(Modifier.fillMaxWidth(0.86f).aspectRatio(1f)) {
                             Image(painterResource(coatDrawable(R.drawable.cat_happy, LocalCatCoat.current)), null, Modifier.fillMaxSize())

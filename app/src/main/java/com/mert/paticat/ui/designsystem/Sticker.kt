@@ -2,7 +2,6 @@ package com.mert.paticat.ui.designsystem
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,6 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -99,6 +103,12 @@ fun StickerSurface(
             .drawBehind {
                 if (elevPx > 0f) {
                     drawRoundRect(
+                        color = colors.shadow.copy(alpha = 0.13f),
+                        topLeft = Offset(-elevPx * 0.22f, elevPx * 1.2f),
+                        size = Size(size.width + elevPx * 0.44f, size.height - elevPx * 0.78f),
+                        cornerRadius = CornerRadius(cornerPx + elevPx * 0.22f)
+                    )
+                    drawRoundRect(
                         color = colors.shadow,
                         topLeft = Offset(0f, elevPx),
                         size = Size(size.width, size.height - elevPx),
@@ -115,7 +125,7 @@ fun StickerSurface(
                     translationY = elevPx * press
                     val s = 1f - 0.012f * press
                     scaleX = s; scaleY = s
-                    if (press > 0.001f && pressPoint.isSpecified && size.width > 0f) {
+                    if (!reducedMotion && press > 0.001f && pressPoint.isSpecified && size.minDimension > 0f) {
                         val nx = (pressPoint.x / size.width * 2f - 1f).coerceIn(-1f, 1f)
                         val ny = (pressPoint.y / size.height * 2f - 1f).coerceIn(-1f, 1f)
                         val maxDeg = (8f * tiltRefPx / maxOf(size.width, size.height)).coerceIn(1.4f, 7f)
@@ -125,7 +135,12 @@ fun StickerSurface(
                     }
                 }
                 .clip(shape)
-                .background(color)
+                .enamel(color, corner, outline)
+                .drawBehind {
+                    if (!reducedMotion && press > 0f && pressPoint.isSpecified) {
+                        drawCircle(Color.White.copy(alpha = 0.13f * press), size.minDimension * 0.88f, pressPoint)
+                    }
+                }
                 .border(outline, colors.line, shape)
                 .then(
                     if (onClick != null) Modifier.clickable(
@@ -142,6 +157,29 @@ fun StickerSurface(
             contentAlignment = contentAlignment,
             content = content
         )
+    }
+}
+
+// A narrow, directional rim keeps the broad central area flat enough for text.
+internal fun Modifier.enamel(fill: Color, radius: Dp, outline: Dp = 2.dp) = drawWithCache {
+    val dark = fill.luminance() < 0.22f
+    val shine = Color.White.copy(alpha = if (dark) 0.085f else 0.28f)
+    val shade = Color(0xFF10232A).copy(alpha = if (dark) 0.18f else 0.075f)
+    val wash = Brush.verticalGradient(0f to shine, 0.36f to Color.Transparent,
+        0.78f to Color.Transparent, 1f to shade)
+    val line = 1.6.dp.toPx()
+    val pad = outline.toPx() + line / 2
+    val corner = CornerRadius((radius.toPx() - pad).coerceAtLeast(0f))
+    val rim = Brush.linearGradient(listOf(Color.White.copy(alpha = if (dark) 0.17f else 0.68f),
+        Color.Transparent, shade), end = Offset(size.width * 0.22f, size.height))
+    val stroke = Stroke(line)
+    onDrawBehind {
+        drawRect(fill)
+        drawRect(wash)
+        if (size.minDimension > 2 * pad) {
+            drawRoundRect(rim, Offset(pad, pad), Size(size.width - 2 * pad, size.height - 2 * pad),
+                corner, style = stroke)
+        }
     }
 }
 
@@ -187,7 +225,7 @@ fun KittieButton(
             Text(
                 text = text,
                 style = if (size == ButtonSize.Small) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge,
-                color = fg
+                color = fg, textAlign = TextAlign.Center
             )
             if (trailingIcon != null) {
                 Spacer(Modifier.width(8.dp))
@@ -262,7 +300,7 @@ fun KittieTag(
     Row(
         modifier = modifier
             .clip(CircleShape)
-            .background(color)
+            .enamel(color, 100.dp, 1.5.dp)
             .border(1.5.dp, c.line, CircleShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically

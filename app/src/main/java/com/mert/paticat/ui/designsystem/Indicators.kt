@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -185,8 +186,8 @@ fun KittieMeter(
     }
     val throb = if (warn && !reducedMotion) {
         val t = rememberInfiniteTransition(label = "warn")
-        t.animateFloat(1f, 0.55f, infiniteRepeatable(tween(700, easing = Motion.Emphasized), RepeatMode.Reverse), label = "w").value
-    } else 1f
+        t.animateFloat(1f, 0.55f, infiniteRepeatable(tween(700, easing = Motion.Emphasized), RepeatMode.Reverse), label = "w")
+    } else null
     val time by rememberFrameSeconds()
     val shape = RoundedCornerShape(height / 2)
     val edgePath = remember { Path() }
@@ -219,10 +220,11 @@ fun KittieMeter(
             }
             edgePath.lineTo(0f, size.height)
             edgePath.close()
-            drawPath(edgePath, color.copy(alpha = throb))
+            val opacity = throb?.value ?: 1f
+            drawPath(edgePath, color.copy(alpha = opacity))
             // Glossy highlight.
             drawRoundRect(
-                Color.White.copy(alpha = 0.35f * throb),
+                Color.White.copy(alpha = 0.35f * opacity),
                 Offset(inset + h * 0.35f, inset + h * 0.18f),
                 Size((edge - inset - h * 0.9f).coerceAtLeast(0f), h * 0.22f),
                 CornerRadius(h * 0.11f)
@@ -233,7 +235,7 @@ fun KittieMeter(
                     val life = ((t * (0.55f + i * 0.13f) + i * 0.27f) % 1f)
                     val bx = inset + h * 0.7f + (edge - h * 1.6f) * ((i * 0.37f + 0.15f) % 1f) + sin(life * 6f + i) * h * 0.12f
                     val by = size.height - inset - life * h
-                    drawCircle(Color.White.copy(alpha = 0.42f * (1f - life) * throb), h * (0.07f + 0.03f * (i % 2)), Offset(bx, by))
+                    drawCircle(Color.White.copy(alpha = 0.42f * (1f - life) * opacity), h * (0.07f + 0.03f * (i % 2)), Offset(bx, by))
                 }
             }
         }
@@ -252,7 +254,8 @@ fun CoinIcon(modifier: Modifier = Modifier, size: Dp = 20.dp, spin: Float = 0f) 
             }
     ) {
         val r = this.size.minDimension / 2
-        drawCircle(c.butter, r)
+        drawCircle(Brush.linearGradient(listOf(Color(0xFFFFF4A3), c.butter, Color(0xFFDE8830))), r)
+        drawPaw(center, r * 0.7f, Color(0xFFAB611E))
         drawCircle(c.line, r - 1.dp.toPx(), style = Stroke(1.8.dp.toPx()))
         drawCircle(Color(0xFFE5B53C), r * 0.55f, style = Stroke(1.6.dp.toPx()))
         drawArc(
@@ -334,7 +337,7 @@ fun CoinPill(coins: Int, modifier: Modifier = Modifier) {
             .semantics(mergeDescendants = true) { contentDescription = coins.toString() }
             .graphicsLayer { scaleX = bounce.value; scaleY = bounce.value }
             .clip(CircleShape)
-            .background(c.card)
+            .enamel(c.card, 24.dp)
             .border(2.dp, c.line, CircleShape)
             .padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -445,16 +448,18 @@ fun KittieSegmented(
             .padding(4.dp)
     ) {
         val segW = maxWidth / options.size
-        val frac = pos - pos.toInt()
-        val stretch = 1f + 0.28f * sin(PI * frac).toFloat()
         Box(
             Modifier
-                .offset(x = segW * pos)
+                .offset { androidx.compose.ui.unit.IntOffset((segW * pos).roundToPx(), 0) }
                 .width(segW)
                 .fillMaxHeight()
-                .graphicsLayer { scaleX = stretch; scaleY = 1f - (stretch - 1f) * 0.25f }
+                .graphicsLayer {
+                    val stretch = 0.28f * sin(PI * (pos % 1f)).toFloat()
+                    scaleX = 1f + stretch
+                    scaleY = 1f - stretch * 0.25f
+                }
                 .clip(RoundedCornerShape((height - 8.dp) / 2))
-                .background(c.tangerine)
+                .enamel(c.tangerine, (height - 8.dp) / 2)
                 .border(2.dp, c.line, RoundedCornerShape((height - 8.dp) / 2))
         )
         Row(Modifier.fillMaxSize()) {
@@ -518,7 +523,7 @@ fun KittieSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                 .size(width = 56.dp, height = 34.dp)
                 .squishable(interaction, 0.94f)
                 .clip(CircleShape)
-                .background(track)
+                .enamel(track, 17.dp)
                 .border(2.dp, c.line, CircleShape)
                 .padding(5.dp)
         ) {
@@ -528,8 +533,12 @@ fun KittieSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier:
                     .size(24.dp)
                     .graphicsLayer { scaleX = squash; scaleY = 1f / squash }
                     .clip(CircleShape)
-                    .background(c.card)
+                    .enamel(c.card, 12.dp)
                     .border(2.dp, c.line, CircleShape)
+                    .drawBehind {
+                        val ink = lerp(c.inkFaint, c.teal, pos.coerceIn(0f, 1f))
+                        drawPaw(center, size.width * 0.52f, ink)
+                    }
             )
         }
     }
@@ -548,14 +557,12 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, trailing: @Compo
  * plus two slow-drifting colour clouds (static under Reduced Motion).
  */
 @Composable
-fun PaperBackground(modifier: Modifier = Modifier, parallax: Float = 0f) {
+fun PaperBackground(modifier: Modifier = Modifier, parallax: () -> Float = { 0f }) {
     val c = Kittie.colors
     val reducedMotion = LocalReducedMotion.current
-    val drift = if (reducedMotion) {
-        0.5f
-    } else {
+    val movement = if (reducedMotion) null else {
         val t = rememberInfiniteTransition(label = "paper")
-        t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift").value
+        t.animateFloat(0f, 1f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "drift")
     }
     val dotPx = with(LocalDensity.current) { 22.dp.toPx() }
     val dotColor = c.ink.copy(alpha = if (c.isDark) 0.05f else 0.045f)
@@ -565,7 +572,8 @@ fun PaperBackground(modifier: Modifier = Modifier, parallax: Float = 0f) {
         Canvas(Modifier.fillMaxSize()) {
             drawRect(c.paper)
             val w = size.width; val h = size.height
-            val p = parallax * w * 0.12f
+            val drift = movement?.value ?: 0.5f
+            val p = if (reducedMotion) 0f else parallax() * w * 0.12f
             val c1 = Offset(w * (0.95f - 0.1f * drift) - p, h * (0.08f + 0.05f * drift))
             drawCircle(
                 Brush.radialGradient(listOf(c.tangerine.copy(alpha = if (c.isDark) 0.10f else 0.16f), Color.Transparent), center = c1, radius = w * 0.75f),
@@ -582,6 +590,10 @@ fun PaperBackground(modifier: Modifier = Modifier, parallax: Float = 0f) {
             Modifier
                 .fillMaxSize()
                 .drawWithCache {
+                    val falloff = Brush.linearGradient(listOf(
+                        Color.White.copy(alpha = if (c.isDark) 0.035f else 0.42f),
+                        Color.Transparent, c.paperDeep.copy(alpha = 0.52f)
+                    ))
                     val canvasW = size.width
                     val canvasH = size.height
                     val points = buildList {
@@ -599,7 +611,9 @@ fun PaperBackground(modifier: Modifier = Modifier, parallax: Float = 0f) {
                     }
                     val radius = 1.3.dp.toPx()
                     onDrawBehind {
-                        for (pt in points) drawCircle(dotColor, radius, pt)
+                        drawRect(falloff)
+                        drawPoints(points, androidx.compose.ui.graphics.PointMode.Points, dotColor,
+                            strokeWidth = radius * 2, cap = StrokeCap.Round)
                     }
                 }
         )

@@ -179,9 +179,19 @@ class UserPreferencesRepository @Inject constructor(
     val fireflyBest: Flow<Int> = context.dataStore.data
         .map { preferences -> preferences[FIREFLY_BEST] ?: 0 }
 
+    fun fireflyGoldForDate(date: LocalDate): Flow<Int> = context.dataStore.data
+        .map { preferences ->
+            if (preferences[FIREFLY_GOLD_DATE] == date.toString()) preferences[FIREFLY_GOLD_TODAY] ?: 0 else 0
+        }
+
     val fireflyGoldEarnedToday: Flow<Int> = context.dataStore.data
         .map { preferences ->
             if (preferences[FIREFLY_GOLD_DATE] == LocalDate.now().toString()) preferences[FIREFLY_GOLD_TODAY] ?: 0 else 0
+        }
+
+    fun tokensBoughtForDate(date: LocalDate): Flow<Int> = context.dataStore.data
+        .map { preferences ->
+            if (preferences[TOKENS_BOUGHT_DATE] == date.toString()) preferences[TOKENS_BOUGHT_TODAY] ?: 0 else 0
         }
 
     /** Play tokens bought with gold today. */
@@ -361,8 +371,8 @@ class UserPreferencesRepository @Inject constructor(
             if (key in existing) return@edit
             if (count <= 0) return@edit
             existing.add(key)
-            // Keep only last 90 days of frozen dates
-            val cutoff = date.minusDays(90).toString()
+            // Keep enough frozen dates to cover StreakCalculator's 365-day lookback
+            val cutoff = date.minusDays(FROZEN_RETENTION_DAYS).toString()
             val trimmed = existing.filter { it >= cutoff }.sorted()
             prefs[STREAK_FREEZE_COUNT] = count - 1
             prefs[FROZEN_DATES] = trimmed.joinToString(",")
@@ -375,6 +385,27 @@ class UserPreferencesRepository @Inject constructor(
         context.dataStore.edit { prefs ->
             val current = prefs[STREAK_FREEZE_COUNT] ?: DEFAULT_STREAK_FREEZES
             prefs[STREAK_FREEZE_COUNT] = (current + delta).coerceIn(0, maxCount)
+        }
+    }
+
+    /** Atomically increments streak freeze count by 1 only if below [maxCount]. Returns true if reserved. */
+    suspend fun reserveStreakFreeze(maxCount: Int = MAX_STREAK_FREEZES): Boolean {
+        var reserved = false
+        context.dataStore.edit { prefs ->
+            val current = prefs[STREAK_FREEZE_COUNT] ?: DEFAULT_STREAK_FREEZES
+            if (current < maxCount) {
+                prefs[STREAK_FREEZE_COUNT] = current + 1
+                reserved = true
+            }
+        }
+        return reserved
+    }
+
+    /** Rolls back a reservation made by [reserveStreakFreeze] when payment did not go through. */
+    suspend fun releaseStreakFreeze() {
+        context.dataStore.edit { prefs ->
+            val current = prefs[STREAK_FREEZE_COUNT] ?: DEFAULT_STREAK_FREEZES
+            prefs[STREAK_FREEZE_COUNT] = (current - 1).coerceAtLeast(0)
         }
     }
 
@@ -533,5 +564,6 @@ class UserPreferencesRepository @Inject constructor(
         const val DEFAULT_STREAK_FREEZES = 1
         const val WEEKLY_FREEZE_CAP = 2
         const val MAX_STREAK_FREEZES = 3
+        private const val FROZEN_RETENTION_DAYS = 400L
     }
 }

@@ -50,12 +50,11 @@ class WalkSessionManager @Inject constructor(
     private val _state = MutableStateFlow(WalkSessionState())
     val state: StateFlow<WalkSessionState> = _state.asStateFlow()
 
-    init {
-        scope.launch { restore() }
-    }
+    private val restoreJob: Job = scope.launch { restore() }
 
     /** Starts a walk. [targetMin] null means a free walk. Does nothing if a walk is already running. */
     suspend fun start(targetMin: Int?) {
+        restoreJob.join()
         mutex.withLock {
             if (engine != null) return@withLock
             val now = System.currentTimeMillis()
@@ -74,6 +73,7 @@ class WalkSessionManager @Inject constructor(
     }
 
     suspend fun pause() {
+        restoreJob.join()
         mutex.withLock {
             val walk = engine ?: return@withLock
             if (walk.paused) return@withLock
@@ -86,6 +86,7 @@ class WalkSessionManager @Inject constructor(
     }
 
     suspend fun resume() {
+        restoreJob.join()
         mutex.withLock {
             val walk = engine ?: return@withLock
             if (!walk.paused) return@withLock
@@ -102,6 +103,7 @@ class WalkSessionManager @Inject constructor(
      * The walk is closed before any money moves, so a crash cannot pay the same walk twice.
      */
     suspend fun finish(): WalkSummary? {
+        restoreJob.join()
         val ended: Triple<WalkEngine, WalkSummary, Long> = mutex.withLock {
             val walk = engine ?: return@withLock null
             val now = System.currentTimeMillis()
@@ -133,6 +135,7 @@ class WalkSessionManager @Inject constructor(
 
     /** Abandons the walk without saving a row. Coins already earned from its steps are still credited. */
     suspend fun cancel() {
+        restoreJob.join()
         val coins = mutex.withLock {
             val walk = engine ?: return@withLock 0
             walk.tick(System.currentTimeMillis())
@@ -147,6 +150,7 @@ class WalkSessionManager @Inject constructor(
 
     /** Immediately clears any active walk without paying coins (used during full data reset). */
     suspend fun forceReset() {
+        restoreJob.join()
         mutex.withLock {
             closeSession()
         }

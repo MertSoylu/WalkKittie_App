@@ -32,14 +32,16 @@ No ads, no tracking, no account. The app does not even request the internet perm
 * Walks over 500 steps earn **paw tokens**. A walk shows as a Live Update notification on Android 16+.
 
 ### 🐱 Your cat
+* A living sticker cat: it blinks, meows when you pet it and steps along with you on walks.
 * Hunger and mood go down over time. Buy food with the gold you walked for and feed it from the pantry.
 * Five coat colours (free), hats and places to unlock in the wardrobe.
 * A bond that grows from *New friend* to *Soul mate* as you walk together.
 
 ### 🎣 Play time
-* **Lakeside**: spend a paw token to cast, and collect all 12 fish species.
+Four mini games with their own lit, layered scenes (rebuilt in 2.2):
+* **Lakeside**: your cat holds the rod on the pier; spend a paw token to cast, and collect all 12 fish species.
 * **Trail puzzle**: a new path puzzle every day.
-* **Firefly night**: a 45-second arcade round.
+* **Firefly night**: a 45-second arcade round with a leaping cat.
 * **Purr break**: a guided breathing break with your purring cat.
 
 ### 📒 History and sticker album
@@ -78,6 +80,7 @@ Gold goes to food, Paw Shields (40), paw tokens (30, up to 3 a day), and wardrob
 * **Dependency injection:** Hilt
 * **Background work:** a foreground step service, WorkManager (cat status, service watchdog) and coroutines
 * **Widgets:** Jetpack Glance
+* **Art:** cat poses, coats and stickers generated with Google Flow (Nano Banana), cut out and exported to WebP by the scripts in `.claude/skills/kittie-assets/scripts`; frame animations (blink, meow, walk) are swapped in `LivingCat`
 
 ### Build
 

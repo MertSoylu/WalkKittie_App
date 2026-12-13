@@ -86,6 +86,8 @@ import com.mert.paticat.ui.designsystem.KittieSegmented
 import com.mert.paticat.ui.designsystem.KittieSwitch
 import com.mert.paticat.ui.designsystem.PaperBackground
 import com.mert.paticat.ui.designsystem.StickerSurface
+import com.mert.paticat.ui.designsystem.enamel
+import com.mert.paticat.ui.designsystem.squishable
 import com.mert.paticat.ui.designsystem.TextInputDialog
 import com.mert.paticat.ui.designsystem.dropIn
 import com.mert.paticat.ui.designsystem.rememberNumberFormat
@@ -275,6 +277,7 @@ fun SettingsScreen(
                             context.getString(if (supported) R.string.widget_added_toast else R.string.widget_unsupported_toast),
                             Toast.LENGTH_LONG
                         ).show()
+                        viewModel.markWidgetAdded()
                     }
                 )
             }
@@ -411,7 +414,7 @@ private fun Group(title: String, index: Int, content: @Composable ColumnScope.()
 private fun RowIcon(icon: ImageVector, tint: Color) {
     val c = Kittie.colors
     Box(
-        Modifier.size(36.dp).clip(CircleShape).background(tint).border(2.dp, c.line, CircleShape),
+        Modifier.size(36.dp).clip(CircleShape).enamel(tint, 18.dp).border(2.dp, c.line, CircleShape),
         contentAlignment = Alignment.Center
     ) { Icon(icon, null, tint = c.onAccent, modifier = Modifier.size(19.dp)) }
 }
@@ -423,6 +426,7 @@ private fun NavRow(icon: ImageVector, tint: Color, label: String, value: String,
     Row(
         Modifier
             .fillMaxWidth()
+            .squishable(interaction, 0.974f)
             .clickable(interaction, null, onClick = onClick)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -445,6 +449,7 @@ private fun SubNavRow(icon: ImageVector, tint: Color, label: String, subtitle: S
     Row(
         Modifier
             .fillMaxWidth()
+            .squishable(interaction, 0.974f)
             .clickable(interaction, null, onClick = onClick)
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically

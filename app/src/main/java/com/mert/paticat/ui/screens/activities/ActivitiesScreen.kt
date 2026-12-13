@@ -1,11 +1,5 @@
 package com.mert.paticat.ui.screens.activities
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,16 +32,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mert.paticat.R
 import com.mert.paticat.domain.model.EconomyConfig
@@ -61,6 +53,11 @@ import com.mert.paticat.ui.designsystem.PaperBackground
 import com.mert.paticat.ui.designsystem.RollingNumber
 import com.mert.paticat.ui.designsystem.StickerSurface
 import com.mert.paticat.ui.designsystem.drawPaw
+import com.mert.paticat.ui.designsystem.rememberFrameSeconds
+import com.mert.paticat.ui.designsystem.LivingCat
+import com.mert.paticat.domain.model.CatState
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.StrokeCap
 import com.mert.paticat.ui.designsystem.dropIn
 import com.mert.paticat.ui.theme.Kittie
 import com.mert.paticat.ui.theme.contentOn
@@ -77,6 +74,10 @@ fun ActivitiesScreen(
     viewModel: ActivitiesViewModel = hiltViewModel()
 ) {
     val s by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshOnResume()
+        onPauseOrDispose {}
+    }
     val c = Kittie.colors
     var showTokenInfo by remember { mutableStateOf(false) }
 
@@ -99,12 +100,12 @@ fun ActivitiesScreen(
             Spacer(Modifier.height(18.dp))
 
             val cards = listOf(
-                Triple(Activity.FISHING, R.string.act_fishing to stringResource(R.string.act_fishing_body), c.sky),
-                Triple(Activity.TRAIL, R.string.act_trail to stringResource(R.string.act_trail_body, EconomyConfig.TRAIL_DAILY_GOLD), c.mint),
-                Triple(Activity.FIREFLY, R.string.act_firefly to stringResource(R.string.act_firefly_body, 45, EconomyConfig.FIREFLY_DAILY_GOLD_CAP), Color(0xFF2E3F66)),
-                Triple(Activity.PURR, R.string.act_purr to stringResource(R.string.act_purr_body), c.blush),
+                Activity.FISHING to (R.string.act_fishing to stringResource(R.string.act_fishing_body)),
+                Activity.TRAIL to (R.string.act_trail to stringResource(R.string.act_trail_body, EconomyConfig.TRAIL_DAILY_GOLD)),
+                Activity.FIREFLY to (R.string.act_firefly to stringResource(R.string.act_firefly_body, 45, EconomyConfig.FIREFLY_DAILY_GOLD_CAP)),
+                Activity.PURR to (R.string.act_purr to stringResource(R.string.act_purr_body)),
             )
-            cards.forEachIndexed { i, (act, txt, col) ->
+            cards.forEachIndexed { i, (act, txt) ->
                 val cost = when (act) {
                     Activity.FISHING -> stringResource(R.string.act_cost_token)
                     Activity.TRAIL -> if (s.puzzleSolvedToday) "✓" else stringResource(R.string.act_daily, EconomyConfig.TRAIL_DAILY_GOLD)
@@ -116,10 +117,10 @@ fun ActivitiesScreen(
                 ) {
                     Column {
                         Box(
-                            Modifier.fillMaxWidth().height(118.dp).padding(10.dp)
+                            Modifier.fillMaxWidth().height(144.dp).padding(10.dp)
                                 .clip(RoundedCornerShape(18.dp))
                         ) {
-                            Vignette(act, col)
+                            Vignette(act, s.equippedHatId)
                             KittieTag(cost, Modifier.align(Alignment.TopEnd).padding(8.dp), color = c.card)
                         }
                         Column(Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp)) {
@@ -178,72 +179,52 @@ fun TokenGlyph(modifier: Modifier = Modifier) {
     }
 }
 
-/** Small looping illustration per activity. */
+
+/** Each postcard previews the actual stage material and moving game pieces. */
 @Composable
-private fun Vignette(act: Activity, base: Color) {
-    val c = Kittie.colors
-    val t = rememberInfiniteTransition(label = "vig")
-    val loop by t.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = LinearEasing)), label = "l")
-    val bob by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "b")
-    Canvas(Modifier.fillMaxSize()) {
-        val w = size.width; val h = size.height
-        when (act) {
-            Activity.FISHING -> {
-                drawRect(Brush.verticalGradient(listOf(c.sky.copy(alpha = 0.55f), c.sky)))
-                for (i in 0..3) {
-                    val y = h * (0.35f + i * 0.17f); val o = sin(loop * 6.28f + i) * 12.dp.toPx()
-                    drawLine(Color.White.copy(alpha = 0.6f), Offset(w * 0.1f + o, y), Offset(w * 0.4f + o, y), 2.dp.toPx())
-                }
-                val bob0 = Offset(w * 0.62f, h * 0.55f + bob * 4.dp.toPx())
-                drawLine(c.line, Offset(w * 0.9f, h * 0.05f), bob0, 1.5.dp.toPx())
-                drawCircle(Color(0xFFE2574C), 7.dp.toPx(), bob0)
-                drawCircle(c.line, 7.dp.toPx(), bob0, style = Stroke(1.5.dp.toPx()))
-                drawCircle(Color.White.copy(alpha = 0.5f * (1 - loop)), 10.dp.toPx() + loop * 22.dp.toPx(), bob0.copy(y = h * 0.58f), style = Stroke(1.5.dp.toPx()))
-            }
-            Activity.TRAIL -> {
-                drawRect(c.mint.copy(alpha = 0.7f))
-                val cell = h / 3
-                val cols = (w / cell).toInt() + 1
-                for (r in 0 until 3) for (k in 0 until cols) {
-                    val tl = Offset(k * cell + 4, r * cell + 4)
-                    drawRoundRect(c.card.copy(alpha = 0.7f), tl, Size(cell - 8, cell - 8), androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()))
-                }
-                val lit = (loop * cols).toInt()
-                for (k in 0..lit.coerceAtMost(cols - 1)) {
-                    drawLine(c.tangerine, Offset(k * cell, h * 0.5f), Offset((k + 1) * cell, h * 0.5f), 7.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
-                }
-                drawPaw(Offset((lit + 0.5f) * cell, h * 0.5f), 16.dp.toPx(), c.ink)
-            }
-            Activity.FIREFLY -> {
-                drawRect(Brush.verticalGradient(listOf(Color(0xFF14233F), base)))
-                for (i in 0 until 9) {
-                    val x = ((i * 0.13f + loop * (0.05f + i % 3 * 0.02f)) % 1f) * w
-                    val y = h * (0.2f + 0.6f * ((sin(loop * 6.28f + i * 1.7f) + 1) / 2))
-                    val g = 0.4f + 0.6f * ((sin(loop * 12.56f + i) + 1) / 2)
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFFF7E27A).copy(alpha = 0.55f * g), Color.Transparent), Offset(x, y), 16.dp.toPx()), 16.dp.toPx(), Offset(x, y))
-                    drawCircle(Color(0xFFFFF4B0).copy(alpha = g), 3.dp.toPx(), Offset(x, y))
-                }
-            }
+private fun Vignette(game: Activity, hat: String?) {
+    val t by rememberFrameSeconds()
+    Landscape(game, Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when (game) {
             Activity.PURR -> {
-                drawRect(c.blush.copy(alpha = 0.55f))
-                val r = h * (0.22f + 0.1f * bob)
-                for (k in 3 downTo 1) drawCircle(Color.White.copy(alpha = 0.18f * k), r * (1 + k * 0.35f), Offset(w / 2, h / 2))
-                drawCircle(c.card, r, Offset(w / 2, h / 2))
-                drawCircle(c.line, r, Offset(w / 2, h / 2), style = Stroke(2.dp.toPx()))
-                zzz(Offset(w / 2 + r, h / 2 - r), loop, c.ink)
+                Lotus(Modifier.size(118.dp), 0f, false) { 0.5f + 0.5f * sin(t) }
+                LivingCat(CatState.HAPPY, 30, size = 72.dp, hatId = hat)
+            }
+            Activity.FIREFLY -> Canvas(Modifier.fillMaxSize()) {
+                repeat(5) { i ->
+                    val p = Offset(size.width * (0.12f + i * 0.185f), size.height * (0.56f + 0.15f * sin(i * 3f + t)))
+                    lantern(p, if (i == 2) 3 else 1, t + i)
+                }
+            }
+            Activity.FISHING -> Canvas(Modifier.fillMaxSize()) {
+                val p = Offset(center.x, size.height * 0.65f + 3.dp.toPx() * sin(t * 2))
+                val f = (t * 0.7f) % 1f
+                val r = (18f + 34 * f).dp.toPx()
+                drawOval(Color.White.copy(alpha = 1f - f), p - Offset(r, r * 0.26f),
+                    Size(r * 2, r * 0.52f), style = Stroke(2.dp.toPx()))
+                drawLine(Color(0xFF163549), Offset(size.width * 0.29f, 0f), p, 1.6.dp.toPx())
+                drawCircle(Color(0xFF163549), 13.dp.toPx(), p)
+                drawCircle(Color.White, 11.dp.toPx(), p)
+                drawArc(Color(0xFFFF6457), 180f, 180f, true, p - Offset(11.dp.toPx(), 11.dp.toPx()),
+                    Size(22.dp.toPx(), 22.dp.toPx()))
+                flower(Offset(center.x * 1.55f, size.height * 0.8f), 10.dp.toPx(), Color.White)
+            }
+            Activity.TRAIL -> Canvas(Modifier.fillMaxSize()) {
+                val side = minOf(size.width / 6f, size.height * 0.38f)
+                val ink = Color(0xFF174345)
+                repeat(5) { i ->
+                    val p = center + Offset((i - 2f) * side, side * 0.24f)
+                    val box = Size(side * 0.92f, side * 0.92f)
+                    val top = p - Offset(box.width / 2, box.height / 2)
+                    val lit = (t * 1.3f) % 6 >= i
+                    drawRoundRect(ink, top + Offset(0f, 3.dp.toPx()), box, CornerRadius(10.dp.toPx()))
+                    drawRoundRect(if (lit) Color(0xFFFFDB85) else Color(0xFF9CCDAD), top, box, CornerRadius(10.dp.toPx()))
+                    drawLine(ink, p - Offset(side * 0.5f, 0f), p + Offset(side * 0.5f, 0f), side * 0.18f, StrokeCap.Round)
+                    drawCircle(ink, side * 0.28f, p)
+                    if (lit) drawPaw(p, side * 0.38f, Color(0xFFFFDB85))
+                }
             }
         }
-    }
-}
-
-private fun DrawScope.zzz(origin: Offset, t: Float, col: Color) {
-    for (i in 0..2) {
-        val p = (t + i / 3f) % 1f
-        val s = (6 + i * 3).dp.toPx() * (0.6f + p)
-        val o = origin + Offset(p * 26.dp.toPx(), -p * 30.dp.toPx())
-        val a = 1f - p
-        drawPath(Path().apply {
-            moveTo(o.x, o.y); lineTo(o.x + s, o.y); lineTo(o.x, o.y + s); lineTo(o.x + s, o.y + s)
-        }, col.copy(alpha = a), style = Stroke(2.dp.toPx()))
     }
 }

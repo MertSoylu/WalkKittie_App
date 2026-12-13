@@ -139,6 +139,7 @@
     <string name="trail_reward_today">Today\'s reward: +%1$d gold</string>
     <string name="trail_already">You solved today\'s puzzle. New one tomorrow!</string>
     <string name="trail_practice">Play practice board</string>
+    <string name="trail_turn">Rotate stone in row %1$d, column %2$d</string>
     <string name="trail_hint">Tap stones to connect the left entry to the house on the right.</string>
 
     <string name="firefly_score">Score %1$d</string>
@@ -189,7 +190,7 @@
     <!-- Streak Freeze -->
     <string name="freeze_title">Paw shield</string>
     <string name="freeze_count">%1$d shield(s)</string>
-    <string name="freeze_desc">Automatically protects your streak if you miss a day. You get 1 free shield every week (max 3).</string>
+    <string name="freeze_desc">Automatically protects your streak if you miss a day. You get 1 free shield every week up to 2 (pouch holds max 3).</string>
     <string name="freeze_buy">Get shield · %1$d gold</string>
     <string name="freeze_max">Shield pouch is full</string>
     <string name="freeze_bought">Paw shield added!</string>

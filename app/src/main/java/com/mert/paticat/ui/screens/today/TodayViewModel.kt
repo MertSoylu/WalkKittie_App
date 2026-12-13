@@ -2,8 +2,10 @@ package com.mert.paticat.ui.screens.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mert.paticat.LiveStepReading
 import com.mert.paticat.StepBaselineCalculator
 import com.mert.paticat.StepCounterManager
+import com.mert.paticat.StepCounterService
 import com.mert.paticat.WalkSessionManager
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.Cat
@@ -83,18 +85,25 @@ class TodayViewModel @Inject constructor(
         combine(
             coreFlow,
             healthRepository.getStatsForDateRange(weekStart, today),
-            stepCounterManager.liveSteps,
+            stepCounterManager.liveStepReading,
             walkSessionManager.state,
             combine(welcomeFlow, extraFlow) { w, e -> w to e }
-        ) { core, stats, liveSteps, walk, (welcome, extra) ->
-            buildState(today, weekStart, core, stats, liveSteps, walk, welcome, extra)
+        ) { core, stats, liveReading, walk, (welcome, extra) ->
+            buildState(today, weekStart, core, stats, liveReading, walk, welcome, extra)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
 
     fun refreshOnResume() {
         val now = LocalDate.now()
-        if (currentDate.value != now) currentDate.value = now
-        hasPermissionFlow.value = stepCounterManager.hasPermission()
+        if (currentDate.value != now) {
+            currentDate.value = now
+            stepCounterManager.clearLiveStepsIfStale(now.toString())
+        }
+        val granted = stepCounterManager.hasPermission()
+        hasPermissionFlow.value = granted
+        if (granted && !StepCounterService.isRunning) {
+            stepCounterManager.startServiceIfEnabled()
+        }
     }
 
     fun enableStepTracking() {
@@ -116,6 +125,7 @@ class TodayViewModel @Inject constructor(
     }
 
     fun claimWelcomeReward() {
+        if (!uiState.value.welcome.allDone) return
         viewModelScope.launch {
             if (userPreferencesRepository.claimWelcomeChecklist()) {
                 catRepository.addCoins(
@@ -161,7 +171,7 @@ class TodayViewModel @Inject constructor(
         weekStart: LocalDate,
         core: CoreData,
         stats: List<DailyStats>,
-        liveSteps: Int,
+        liveReading: LiveStepReading?,
         walk: WalkSessionState,
         welcome: WelcomeChecklistState,
         extra: ExtraData
@@ -169,8 +179,10 @@ class TodayViewModel @Inject constructor(
         val goal = core.profile?.dailyStepGoal ?: UserProfile().dailyStepGoal
         val byDate = stats.associateBy { it.date }
         val storedToday = byDate[today] ?: DailyStats(date = today, stepGoal = goal)
+        val todayStr = today.toString()
 
-        val steps = maxOf(liveSteps, storedToday.steps)
+        val liveStepsForToday = if (liveReading?.date == todayStr) liveReading.steps else 0
+        val steps = maxOf(liveStepsForToday, storedToday.steps)
         val isLive = steps > storedToday.steps
 
         val week = (0 until WEEK_DAYS).map { offset ->
@@ -181,7 +193,6 @@ class TodayViewModel @Inject constructor(
             DayBar(date = date, steps = daySteps, goal = dayGoal, isToday = date == today)
         }
 
-        val todayStr = today.toString()
         val miniType = DailyMiniGoalType.forDate(today)
         val walkedToday = extra.recentWalks.any { it.date == today && it.steps > 0 }
         val miniMet = when (miniType) {

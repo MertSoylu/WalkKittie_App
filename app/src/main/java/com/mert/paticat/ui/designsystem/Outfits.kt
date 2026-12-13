@@ -31,6 +31,8 @@ private fun anchorFor(res: Int): Anchor = when (res) {
     R.drawable.cat_sleep -> Anchor(0.635f, 0.145f, 0.36f, -2.5f)
     R.drawable.cat_tired_sad -> Anchor(0.268f, 0.652f, 0.30f, 3.5f)
     R.drawable.cat_walk -> Anchor(0.620f, 0.145f, 0.35f, -4.5f)
+    R.drawable.cat_fishing -> Anchor(0.478f, 0.158f, 0.32f, -2.0f)
+    R.drawable.cat_leap -> Anchor(0.555f, 0.125f, 0.25f, -8.0f)
     else -> Anchor(0.625f, 0.145f, 0.36f, -4.0f) // cat_happy
 }
 

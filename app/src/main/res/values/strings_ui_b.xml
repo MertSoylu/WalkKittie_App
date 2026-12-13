@@ -144,6 +144,7 @@
     <string name="trail_reward_today">Bugünün ödülü: +%1$d altın</string>
     <string name="trail_already">Bugünün bulmacasını çözdün. Yarın yenisi var!</string>
     <string name="trail_practice">Alıştırma oyna</string>
+    <string name="trail_turn">%1$d. satır, %2$d. sütundaki taşı döndür</string>
     <string name="trail_hint">Sol girişten sağdaki yuvaya yol açmak için taşlara dokun.</string>
 
     <string name="firefly_score">Skor %1$d</string>
@@ -194,7 +195,7 @@
     <!-- Streak Freeze (Pati Kalkanı) -->
     <string name="freeze_title">Pati kalkanı</string>
     <string name="freeze_count">%1$d kalkan</string>
-    <string name="freeze_desc">Hedefi kaçırdığın bir günde serini otomatik korur. Her hafta 1 ücretsiz kalkan kazanırsın (en fazla 3).</string>
+    <string name="freeze_desc">Hedefi kaçırdığın bir günde serini otomatik korur. Her hafta 2\'ye kadar 1 ücretsiz kalkan kazanırsın (en fazla 3 saklanır).</string>
     <string name="freeze_buy">Kalkan al · %1$d altın</string>
     <string name="freeze_max">Kalkan stoğu dolu</string>
     <string name="freeze_bought">Pati kalkanı eklendi!</string>

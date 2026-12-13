@@ -6,13 +6,13 @@ import com.mert.paticat.data.local.dao.UnlockedItemDao
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.BondTier
 import com.mert.paticat.domain.model.DailyStats
-import com.mert.paticat.domain.model.EconomyConfig
-import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.StickerCatalog
 import com.mert.paticat.domain.model.UserProfile
 import com.mert.paticat.domain.model.WalkSession
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.HealthRepository
+import com.mert.paticat.domain.repository.ShopRepository
+import com.mert.paticat.domain.repository.StreakFreezePurchaseResult
 import com.mert.paticat.domain.repository.UserProfileRepository
 import com.mert.paticat.domain.repository.WalkSessionRepository
 import com.mert.paticat.ui.screens.common.DayBar
@@ -39,6 +39,7 @@ class HistoryViewModel @Inject constructor(
     private val userProfileRepository: UserProfileRepository,
     private val walkSessionRepository: WalkSessionRepository,
     private val catRepository: CatRepository,
+    private val shopRepository: ShopRepository,
     private val unlockedItemDao: UnlockedItemDao,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val soundManager: SoundManager
@@ -102,21 +103,17 @@ class HistoryViewModel @Inject constructor(
 
     fun buyStreakFreeze(onResult: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
-            val current = userPreferencesRepository.streakFreezeCount.first()
-            if (current >= UserPreferencesRepository.MAX_STREAK_FREEZES) {
-                onResult(false)
-                return@launch
+            when (shopRepository.buyStreakFreeze()) {
+                StreakFreezePurchaseResult.BOUGHT -> {
+                    soundManager.play(SoundEffect.CELEBRATE)
+                    onResult(true)
+                }
+                StreakFreezePurchaseResult.NOT_ENOUGH_GOLD,
+                StreakFreezePurchaseResult.MAX_REACHED -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                    onResult(false)
+                }
             }
-            val cat = catRepository.getCatOnce()
-            if (cat.coins < EconomyConfig.STREAK_FREEZE_PRICE) {
-                soundManager.play(SoundEffect.SOFT_REJECT)
-                onResult(false)
-                return@launch
-            }
-            catRepository.addCoins(-EconomyConfig.STREAK_FREEZE_PRICE, EconomySource.STREAK_FREEZE_PURCHASE)
-            userPreferencesRepository.addStreakFreeze(1)
-            soundManager.play(SoundEffect.CELEBRATE)
-            onResult(true)
         }
     }
 

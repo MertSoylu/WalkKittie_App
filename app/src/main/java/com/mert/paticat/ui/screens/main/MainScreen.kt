@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -49,10 +50,11 @@ fun MainScreen(
     val pendingDeepLink by viewModel.pendingDeepLink.collectAsStateWithLifecycle()
 
     Box(Modifier.fillMaxSize().background(Kittie.colors.paper)) {
-        val destination = start ?: return@Box
+        val initialDestination = remember(start != null) { start } ?: return@Box
         PatiCatNavHost(
             navController = navController,
-            startDestination = destination,
+            startDestination = initialDestination,
+            isOnboardingCompleted = start == MainViewModel.START_MAIN,
             pendingDeepLink = pendingDeepLink,
             onConsumeDeepLink = viewModel::consumeDeepLink,
             onOnboardingCompleted = onOnboardingCompleted

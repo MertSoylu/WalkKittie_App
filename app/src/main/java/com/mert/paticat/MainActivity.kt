@@ -109,7 +109,8 @@ class MainActivity : AppCompatActivity() {
                         viewModel = viewModel,
                         updateDownloaded = updateReady,
                         onInstallUpdate = { inAppUpdateManager.completeUpdate() },
-                        onDismissUpdate = { inAppUpdateManager.dismissBanner() }
+                        onDismissUpdate = { inAppUpdateManager.dismissBanner() },
+                        onOnboardingCompleted = { inAppUpdateManager.checkForUpdate() }
                     )
                 }
             }
@@ -134,6 +135,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.onAppResumed()
         inAppUpdateManager.onResume()
         lifecycleScope.launch {
             userPreferencesRepository.recordAppOpened()

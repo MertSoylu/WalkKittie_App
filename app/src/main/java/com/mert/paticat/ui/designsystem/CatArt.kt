@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -90,6 +91,11 @@ fun coatDrawable(@DrawableRes base: Int, coat: CatCoat): Int {
         R.drawable.cat_sleep -> 4
         R.drawable.cat_tired_sad -> 5
         R.drawable.cat_walk -> 6
+        R.drawable.cat_fishing -> 7
+        R.drawable.cat_leap -> 8
+        R.drawable.cat_blink -> 9
+        R.drawable.cat_meow -> 10
+        R.drawable.cat_walk_b -> 11
         else -> return base
     }
     val set = when (coat) {
@@ -105,19 +111,56 @@ fun coatDrawable(@DrawableRes base: Int, coat: CatCoat): Int {
 private val TUXEDO = intArrayOf(
     R.drawable.cat_tuxedo_happy, R.drawable.cat_tuxedo_excited, R.drawable.cat_tuxedo_hungry, R.drawable.cat_tuxedo_sad,
     R.drawable.cat_tuxedo_sleep, R.drawable.cat_tuxedo_tired_sad, R.drawable.cat_tuxedo_walk,
+    R.drawable.cat_tuxedo_fishing, R.drawable.cat_tuxedo_leap, R.drawable.cat_tuxedo_blink, R.drawable.cat_tuxedo_meow,
+    R.drawable.cat_tuxedo_walk_b,
 )
 private val SILVER = intArrayOf(
     R.drawable.cat_silver_happy, R.drawable.cat_silver_excited, R.drawable.cat_silver_hungry, R.drawable.cat_silver_sad,
     R.drawable.cat_silver_sleep, R.drawable.cat_silver_tired_sad, R.drawable.cat_silver_walk,
+    R.drawable.cat_silver_fishing, R.drawable.cat_silver_leap, R.drawable.cat_silver_blink, R.drawable.cat_silver_meow,
+    R.drawable.cat_silver_walk_b,
 )
 private val CALICO = intArrayOf(
     R.drawable.cat_calico_happy, R.drawable.cat_calico_excited, R.drawable.cat_calico_hungry, R.drawable.cat_calico_sad,
     R.drawable.cat_calico_sleep, R.drawable.cat_calico_tired_sad, R.drawable.cat_calico_walk,
+    R.drawable.cat_calico_fishing, R.drawable.cat_calico_leap, R.drawable.cat_calico_blink, R.drawable.cat_calico_meow,
+    R.drawable.cat_calico_walk_b,
 )
 private val SIAMESE = intArrayOf(
     R.drawable.cat_siamese_happy, R.drawable.cat_siamese_excited, R.drawable.cat_siamese_hungry, R.drawable.cat_siamese_sad,
     R.drawable.cat_siamese_sleep, R.drawable.cat_siamese_tired_sad, R.drawable.cat_siamese_walk,
+    R.drawable.cat_siamese_fishing, R.drawable.cat_siamese_leap, R.drawable.cat_siamese_blink, R.drawable.cat_siamese_meow,
+    R.drawable.cat_siamese_walk_b,
 )
+
+/**
+ * Frame-swap animation on top of a base pose: the happy cat blinks now and then and meows when
+ * [meowKey] changes; the walking cat steps between two leg phases. Frames are pixel-aligned to their
+ * base pose (see kittie-assets/align_frames.py), so outfits keep using the base pose's anchor.
+ */
+@Composable
+private fun animatedFrame(@DrawableRes res: Int, reducedMotion: Boolean, meowKey: Int): Int {
+    var frame by remember(res) { mutableIntStateOf(res) }
+    if (reducedMotion) return res
+    when (res) {
+        R.drawable.cat_happy -> {
+            LaunchedEffect(res) {
+                while (true) {
+                    delay(Random.nextLong(2600, 5600))
+                    if (frame == res) { frame = R.drawable.cat_blink; delay(150); if (frame == R.drawable.cat_blink) frame = res }
+                }
+            }
+            LaunchedEffect(meowKey) {
+                if (meowKey == 0) return@LaunchedEffect
+                frame = R.drawable.cat_meow; delay(650); frame = res
+            }
+        }
+        R.drawable.cat_walk -> LaunchedEffect(res) {
+            while (true) { delay(320); frame = if (frame == res) R.drawable.cat_walk_b else res }
+        }
+    }
+    return frame
+}
 
 private class Heart(val id: Long, val x0: Float, val drift: Float, val size: Float, val tint: Int, val delayMs: Int) {
     val t = Animatable(0f)
@@ -153,8 +196,7 @@ fun LivingCat(
     val breathe = rememberInfiniteTransition(label = "breathe")
     val inhaleRaw by breathe.animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = Motion.Emphasized), RepeatMode.Reverse), label = "in")
     val swayRaw by breathe.animateFloat(-1f, 1f, infiniteRepeatable(tween(5200, easing = Motion.Emphasized), RepeatMode.Reverse), label = "sway")
-    val inhale = if (reducedMotion) 0f else inhaleRaw
-    val sway = if (reducedMotion) 0f else swayRaw
+    // Read the clock only in draw/layer scope, including for the contact shadow.
 
     val squashX = remember { Animatable(1f) }
     val squashY = remember { Animatable(1f) }
@@ -172,7 +214,7 @@ fun LivingCat(
                 hop.animateTo(0f, Motion.pop())
             }
         }
-        if (hearts) {
+        if (hearts && !reducedMotion) {
             repeat(6) { i ->
                 val h = Heart(
                     id = System.nanoTime() + i,
@@ -212,6 +254,7 @@ fun LivingCat(
         }
     }
 
+    var meowKey by remember { mutableIntStateOf(0) }
     val interaction = remember { MutableInteractionSource() }
     Box(
         modifier
@@ -224,9 +267,16 @@ fun LivingCat(
     ) {
         if (showShadow) {
             Canvas(Modifier.fillMaxWidth().size(size * 0.12f)) {
+                val inhale = if (reducedMotion) 0f else inhaleRaw
                 val k = 1f - hop.value * 0.35f
                 val w = this.size.width * 0.55f * k * (1f + 0.02f * inhale)
-                val baseAlpha = if (c.isDark) 0.35f else 0.12f
+                val baseAlpha = if (c.isDark) 0.32f else 0.13f
+                for (layer in 1..3) {
+                    val spread = w * (1f + layer * 0.105f)
+                    val depth = this.size.height * (0.7f + layer * 0.15f)
+                    drawOval(c.shadow.copy(alpha = baseAlpha * 0.24f * k),
+                        Offset(center.x - spread / 2, center.y - depth / 2), Size(spread, depth))
+                }
                 drawOval(
                     c.shadow.copy(alpha = baseAlpha * (1f - hop.value * 0.4f)),
                     topLeft = Offset((this.size.width - w) / 2, this.size.height * 0.15f),
@@ -245,6 +295,8 @@ fun LivingCat(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer {
+                    val inhale = if (reducedMotion) 0f else inhaleRaw
+                    val sway = if (reducedMotion) 0f else swayRaw
                     transformOrigin = TransformOrigin(0.5f, 0.92f)
                     scaleX = squashX.value * (1f - 0.012f * inhale)
                     scaleY = squashY.value * (1f + 0.028f * inhale)
@@ -257,17 +309,19 @@ fun LivingCat(
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                             bounce()
                         }
+                        meowKey++
                         onTap()
                     } else Modifier
                 )
         ) { res ->
+            val frame = animatedFrame(res, reducedMotion, meowKey)
             Box(Modifier.fillMaxSize()) {
                 val previous = oldCoat
                 if (previous != null) {
-                    Image(painterResource(coatDrawable(res, previous)), contentDescription = null, modifier = Modifier.fillMaxSize())
+                    Image(painterResource(coatDrawable(frame, previous)), contentDescription = null, modifier = Modifier.fillMaxSize())
                 }
                 Image(
-                    painterResource(coatDrawable(res, shownCoat)), contentDescription = null,
+                    painterResource(coatDrawable(frame, shownCoat)), contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .then(

@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mert.paticat.R
 import com.mert.paticat.domain.model.CatState
@@ -93,6 +94,7 @@ import com.mert.paticat.ui.designsystem.KittieToastHost
 import com.mert.paticat.ui.designsystem.LivingCat
 import com.mert.paticat.ui.designsystem.RollingNumber
 import com.mert.paticat.ui.designsystem.SceneBackdrop
+import com.mert.paticat.ui.designsystem.StageLight
 import com.mert.paticat.ui.designsystem.SectionHeader
 import com.mert.paticat.ui.designsystem.SpeechBubble
 import com.mert.paticat.ui.designsystem.StickerSurface
@@ -122,6 +124,15 @@ fun CatScreen(onOpenActivities: () -> Unit = {}, viewModel: CatViewModel = hiltV
     val c = Kittie.colors
     val activity = LocalActivity.current
     val haptics = LocalHapticFeedback.current
+
+    LifecycleResumeEffect(Unit) {
+
+        viewModel.refreshOnResume()
+
+        onPauseOrDispose {}
+
+    }
+
 
     var showShop by rememberSaveable { mutableStateOf(false) }
     var showWardrobe by rememberSaveable { mutableStateOf(false) }
@@ -264,6 +275,9 @@ fun CatScreen(onOpenActivities: () -> Unit = {}, viewModel: CatViewModel = hiltV
                             SceneAmbience(id, Modifier.fillMaxSize())
                         }
                     }
+                    StageLight(Modifier.matchParentSize().graphicsLayer {
+                        translationX = -tilt.x * 8.dp.toPx()
+                    }, c.butter, glints = state.catState == CatState.EXCITED)
                     // mood chip
                     AnimatedContent(
                         targetState = state.catState,

@@ -96,6 +96,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.zIndex
 import com.mert.paticat.ui.designsystem.BouncyTitle
+import com.mert.paticat.ui.designsystem.StageLight
+import com.mert.paticat.ui.designsystem.enamel
 import com.mert.paticat.ui.designsystem.CoinIcon
 import com.mert.paticat.ui.designsystem.coatDrawable
 import kotlinx.coroutines.delay
@@ -130,7 +132,8 @@ fun OnboardingScreen(onFinished: () -> Unit, viewModel: OnboardingViewModel = hi
     }
 
     Box(Modifier.fillMaxSize()) {
-        PaperBackground(parallax = page * 0.35f)
+        val drift by animateFloatAsState(page * 0.35f, Motion.gauge(), label = "pageDrift")
+        PaperBackground { drift }
         Column(
             Modifier
                 .fillMaxSize()
@@ -212,7 +215,7 @@ private fun TopRow(page: Int, onBack: () -> Unit) {
             repeat(PAGES) { i ->
                 val w by animateDpAsState(if (i == page) 28.dp else 10.dp, Motion.jelly(), label = "dot")
                 val color by animateColorAsState(if (i <= page) c.tangerine else c.paperDeep, Motion.fade(), label = "dotc")
-                Box(Modifier.size(width = w, height = 10.dp).clip(CircleShape).background(color).border(1.5.dp, c.line, CircleShape))
+                Box(Modifier.size(width = w, height = 14.dp).clip(CircleShape).enamel(color, 7.dp, 1.5.dp).border(1.5.dp, c.line, CircleShape))
             }
         }
         Spacer(Modifier.weight(1f))
@@ -249,18 +252,21 @@ private fun WelcomePage(language: String, onLanguage: (String) -> Unit, onPurr: 
             tailFraction = 0.5f,
             textAlign = TextAlign.Center
         )
-        LivingCat(
-            state = CatState.EXCITED,
-            hunger = 100,
-            size = 230.dp,
-            bumpKey = bump,
-            onTap = {
-                tapped = true
-                bump = System.nanoTime()
-                onPurr()
-            },
-            modifier = Modifier.dropIn(1)
-        )
+        Box(contentAlignment = Alignment.Center) {
+            StageLight(Modifier.matchParentSize(), c.butter)
+            LivingCat(
+                state = CatState.EXCITED,
+                hunger = 100,
+                size = 230.dp,
+                bumpKey = bump,
+                onTap = {
+                    tapped = true
+                    bump = System.nanoTime()
+                    onPurr()
+                },
+                modifier = Modifier.dropIn(1)
+            )
+        }
         Spacer(Modifier.height(10.dp))
         BouncyTitle(stringResource(R.string.app_name), MaterialTheme.typography.displayMedium, c.ink, startDelayMs = 350)
         Text(

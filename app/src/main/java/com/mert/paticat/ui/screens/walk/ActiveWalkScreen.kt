@@ -97,6 +97,7 @@ import com.mert.paticat.ui.designsystem.KittieButton
 import com.mert.paticat.ui.designsystem.KittieIconButton
 import com.mert.paticat.ui.designsystem.KittieTag
 import com.mert.paticat.ui.designsystem.LivingCat
+import com.mert.paticat.ui.designsystem.StageLight
 import com.mert.paticat.ui.designsystem.RollingNumber
 import com.mert.paticat.ui.designsystem.StickerSurface
 import com.mert.paticat.ui.designsystem.drawPaw
@@ -197,7 +198,7 @@ fun ActiveWalkScreen(onBack: () -> Unit, viewModel: ActiveWalkViewModel = hiltVi
                 else -> summary?.let {
                     SummaryAct(
                         sum = it,
-                        hadTarget = s.targetMin != null || it.durationSec >= 60,
+                        hadTarget = it.hadTarget,
                         catName = catName,
                         hatId = hatId,
                         onDone = { viewModel.dismissSummary(); onBack() }
@@ -391,6 +392,7 @@ private fun WalkAct(
         Spacer(Modifier.height(8.dp))
 
         Box(Modifier.size(255.dp), contentAlignment = Alignment.Center) {
+            StageLight(Modifier.matchParentSize(), accent, glints = targetDone)
             TimerRing(s.elapsedSec, target, accent, s.paused)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(formatClock(s.elapsedSec), style = MaterialTheme.typography.displayMedium, color = c.ink)
@@ -489,12 +491,24 @@ private fun TimerRing(elapsed: Int, target: Int?, accent: Color, paused: Boolean
     )
     val pulse = rememberInfiniteTransition(label = "pulse")
     val beat by pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1000), RepeatMode.Reverse), label = "beat")
-    Canvas(Modifier.fillMaxSize().scale(if (paused) 0.97f + 0.02f * beat else 1f)) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer {
+        scaleX = if (paused) 0.97f + 0.02f * beat else 1f
+        scaleY = scaleX
+    }) {
         val stroke = 22.dp.toPx()
         val inset = stroke / 2 + 6.dp.toPx()
         val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
         val tl = Offset(inset, inset)
+        drawCircle(c.shadow.copy(alpha = 0.2f), arcSize.width / 2, center + Offset(0f, 4.dp.toPx()), style = Stroke(stroke))
         drawArc(c.paperDeep, 0f, 360f, false, tl, arcSize, style = Stroke(stroke))
+        repeat(60) { i ->
+            val a = i * PI.toFloat() / 30f
+            val dir = Offset(kotlin.math.cos(a), sin(a))
+            val outer = arcSize.width / 2 - stroke * 0.72f
+            drawLine(c.ink.copy(alpha = if (i % 5 == 0) 0.48f else 0.2f),
+                center + dir * outer, center + dir * (outer - (if (i % 5 == 0) 7.dp else 3.dp).toPx()),
+                1.4.dp.toPx(), StrokeCap.Round)
+        }
         drawArc(c.line, 0f, 360f, false, Offset(inset - stroke / 2, inset - stroke / 2),
             Size(arcSize.width + stroke, arcSize.height + stroke), style = Stroke(2.dp.toPx()))
         drawArc(c.line, 0f, 360f, false, Offset(inset + stroke / 2, inset + stroke / 2),
@@ -623,6 +637,7 @@ private fun WalkRoad(cadence: Int, tier: TempoTier, paused: Boolean, accent: Col
             drawRect(Brush.verticalGradient(listOf(skyTop, skyBottom), 0f, groundY))
             // sun / moon
             val orb = Offset(w * 0.8f, h * 0.2f + sin(clock * 0.4f) * 3.dp.toPx())
+            drawCircle(Brush.radialGradient(listOf(Color(0x77FFF0B7), Color.Transparent), orb, 54.dp.toPx()), 54.dp.toPx(), orb)
             if (night) {
                 drawCircle(Color(0xFFFFF3C4), 14.dp.toPx(), orb)
                 drawCircle(skyTop, 12.dp.toPx(), orb + Offset(6.dp.toPx(), -4.dp.toPx()))
@@ -764,6 +779,8 @@ private fun HoldToFinish(onFinish: () -> Unit, onShortTap: () -> Unit, modifier:
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val fill = remember { Animatable(0f) }
+    val currentOnFinish by rememberUpdatedState(onFinish)
+    val currentOnShortTap by rememberUpdatedState(onShortTap)
     StickerSurface(
         modifier = modifier.height(60.dp).pointerInput(Unit) {
             detectTapGestures(onPress = {
@@ -771,13 +788,13 @@ private fun HoldToFinish(onFinish: () -> Unit, onShortTap: () -> Unit, modifier:
                 val job = scope.launch {
                     fill.animateTo(1f, tween(900, easing = LinearEasing))
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onFinish()
+                    currentOnFinish()
                 }
                 tryAwaitRelease()
                 if (fill.value < 1f) {
                     job.cancel()
                     scope.launch { fill.animateTo(0f, Motion.pop()) }
-                    onShortTap()
+                    currentOnShortTap()
                 }
             })
         },

@@ -10,6 +10,7 @@ abstract class KittieWidgetReceiver : GlanceAppWidgetReceiver() {
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
         WidgetUpdater.refreshFromStorage(context)
+        WidgetUpdater.markWidgetPlaced(context)
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {

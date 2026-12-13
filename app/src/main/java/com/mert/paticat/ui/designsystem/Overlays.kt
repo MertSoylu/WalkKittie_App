@@ -193,7 +193,7 @@ fun TextInputDialog(
             KittieButton(
                 stringResource(R.string.ui_save),
                 onClick = {
-                    val cleaned = value.trim().replace(',', '.')
+                    val cleaned = value.trim().let { if (numeric) it.replace(',', '.') else it }
                     val err = validator?.invoke(cleaned)
                     if (err != null) {
                         error = err

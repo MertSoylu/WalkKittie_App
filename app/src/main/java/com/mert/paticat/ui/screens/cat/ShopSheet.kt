@@ -43,6 +43,7 @@ import com.mert.paticat.ui.designsystem.KittieSheet
 import com.mert.paticat.ui.designsystem.KittieTag
 import com.mert.paticat.ui.designsystem.KittieToastHost
 import com.mert.paticat.ui.designsystem.StickerSurface
+import com.mert.paticat.ui.designsystem.StageLight
 import com.mert.paticat.ui.designsystem.ToastData
 import com.mert.paticat.ui.designsystem.dropIn
 import com.mert.paticat.ui.screens.activities.TokenGlyph
@@ -177,6 +178,7 @@ private fun ShopRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StickerSurface(color = c.paperDeep, corner = 18.dp, elevation = 0.dp, contentAlignment = Alignment.Center) {
                     Box(Modifier.size(60.dp).padding(4.dp), contentAlignment = Alignment.Center) {
+                        StageLight(Modifier.matchParentSize(), c.butter, glints = false)
                         Image(painterResource(e.item.iconRes), contentDescription = stringResource(e.item.nameResId), modifier = Modifier.fillMaxSize())
                     }
                 }

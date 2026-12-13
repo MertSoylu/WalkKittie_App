@@ -2,7 +2,7 @@ package com.mert.paticat.data.repository
 
 import android.content.Context
 import com.mert.paticat.StepCounterManager
-import com.mert.paticat.StepStateStore
+import com.mert.paticat.StepLedger
 import com.mert.paticat.WalkSessionManager
 import com.mert.paticat.data.local.PatiCatDatabase
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
@@ -22,7 +22,7 @@ class DataResetRepositoryImpl @Inject constructor(
     private val catRepository: CatRepository,
     private val userProfileRepository: UserProfileRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
-    private val stepStateStore: StepStateStore,
+    private val stepLedger: StepLedger,
     private val stepCounterManager: StepCounterManager,
     private val walkSessionManager: WalkSessionManager,
     @ApplicationContext private val context: Context
@@ -32,7 +32,7 @@ class DataResetRepositoryImpl @Inject constructor(
         // Stop active walks & foreground step tracking first so nothing writes back mid-reset
         walkSessionManager.forceReset()
         stepCounterManager.resetForDataWipe()
-        stepStateStore.clear()
+        stepLedger.reset()
 
         withContext(Dispatchers.IO) { database.clearAllTables() }
         userPreferencesRepository.resetExceptLanguage()

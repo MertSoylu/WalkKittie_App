@@ -3,6 +3,7 @@ package com.mert.paticat.ui.screens.walk
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mert.paticat.StepCounterManager
+import com.mert.paticat.StepCounterService
 import com.mert.paticat.WalkSessionManager
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.utils.SoundEffect
@@ -48,7 +49,11 @@ class ActiveWalkViewModel @Inject constructor(
     val summary: StateFlow<WalkSummary?> = _summary.asStateFlow()
 
     fun refreshPermission() {
-        _hasStepPermission.value = stepCounterManager.hasPermission()
+        val granted = stepCounterManager.hasPermission()
+        _hasStepPermission.value = granted
+        if (granted && !StepCounterService.isRunning) {
+            stepCounterManager.startServiceIfEnabled()
+        }
     }
 
     fun requiredPermissions(): List<String> = stepCounterManager.getRequiredPermissions()

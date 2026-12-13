@@ -11,6 +11,7 @@ import com.mert.paticat.MainViewModel
 import com.mert.paticat.R
 import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.Cat
+import com.mert.paticat.domain.model.StreakCalculator
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.UserProfileRepository
@@ -78,22 +79,45 @@ class CatStatusWorker @AssistedInject constructor(
 
     private suspend fun maybeSendStreakRiskNudge(catName: String) {
         val profile = userProfileRepository.getUserProfileOnce() ?: return
-        if (profile.currentStreak < 1) return
-        val goal = profile.dailyStepGoal.coerceAtLeast(1)
-        val todayStats = healthRepository.getTodayStats().first()
-        if (todayStats.steps >= goal) return
-        // Nudge if they already started walking (>= 30%) or have a strong 3+ day streak to protect
-        if (todayStats.steps < goal * 0.3 && profile.currentStreak < 3) return
-        if (!userPreferencesRepository.markStreakNudgeSent(LocalDate.now())) return
+        val today = LocalDate.now()
+        val rangeStart = today.minusDays(STREAK_LOOKBACK_DAYS)
+        val stats = healthRepository.getStatsForDateRange(rangeStart, today).first()
+        val byDate = stats.associateBy { it.date }
+        val todayStats = byDate[today]
+        val todaySteps = todayStats?.steps ?: 0
+        val goal = (todayStats?.effectiveGoal(profile.dailyStepGoal) ?: profile.dailyStepGoal).coerceAtLeast(1)
+        if (todaySteps >= goal) return
 
-        val remaining = NumberFormat.getIntegerInstance().format((goal - todayStats.steps).coerceAtLeast(1))
+        val frozenDates = userPreferencesRepository.frozenDates.first()
+        val availableFreezes = userPreferencesRepository.streakFreezeCount.first()
+        val candidate = StreakCalculator.autoFreezeCandidate(
+            today = today,
+            statsByDate = byDate,
+            defaultGoal = profile.dailyStepGoal,
+            frozenDates = frozenDates,
+            availableFreezes = availableFreezes
+        )
+        val effectiveFrozen = if (candidate != null) frozenDates + candidate else frozenDates
+        val liveStreak = StreakCalculator.calculate(
+            today = today,
+            statsByDate = byDate,
+            defaultGoal = profile.dailyStepGoal,
+            frozenDates = effectiveFrozen
+        )
+        if (liveStreak < 1) return
+
+        // Nudge if they already started walking (>= 30%) or have a strong 3+ day streak to protect
+        if (todaySteps < goal * 0.3 && liveStreak < 3) return
+        if (!userPreferencesRepository.markStreakNudgeSent(today)) return
+
+        val remaining = NumberFormat.getIntegerInstance().format((goal - todaySteps).coerceAtLeast(1))
         val ctx = applicationContext
         val look = runCatching { CatLook.load(catRepository, userPreferencesRepository) }.getOrNull()
         val text = ctx.getString(R.string.notif_streak_risk_text, catName, remaining)
         val builder = NotificationCompat.Builder(ctx, NotificationChannels.GOALS_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_flame)
             .setColor(KittieNotifications.ACCENT)
-            .setContentTitle(ctx.getString(R.string.notif_streak_risk_title, profile.currentStreak))
+            .setContentTitle(ctx.getString(R.string.notif_streak_risk_title, liveStreak))
             .setContentText(text)
             .setLargeIcon(KittieNotifications.catIcon(ctx, look, R.drawable.cat_walk))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -105,7 +129,7 @@ class CatStatusWorker @AssistedInject constructor(
                 KittieNotifications.deepLink(ctx, MainViewModel.DEEP_LINK_WALK, STREAK_NOTIFICATION_ID + 10)
             )
             .setAutoCancel(true)
-        KittieNotifications.applyGoalProgress(ctx, builder, todayStats.steps, goal)
+        KittieNotifications.applyGoalProgress(ctx, builder, todaySteps, goal)
         val notification = builder.build()
 
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -168,6 +192,7 @@ class CatStatusWorker @AssistedInject constructor(
         private const val KEY_IGNORED_COUNT = "ignored_notif_count"
         private const val NOTIFICATION_ID = 1001
         private const val STREAK_NOTIFICATION_ID = 1002
+        private const val STREAK_LOOKBACK_DAYS = 365L
         private const val HOUR_MS = 60L * 60L * 1000L
 
         internal fun isQuietHour(time: LocalTime): Boolean =

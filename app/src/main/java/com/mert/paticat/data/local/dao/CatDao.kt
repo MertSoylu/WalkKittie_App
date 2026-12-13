@@ -27,6 +27,9 @@ interface CatDao {
     @Update
     suspend fun updateCat(cat: CatEntity)
 
+    @Query("UPDATE cat_state SET name = :name WHERE id = 1")
+    suspend fun updateName(name: String)
+
     @Query("UPDATE cat_state SET coins = :coins WHERE id = 1")
     suspend fun updateCoins(coins: Int)
 

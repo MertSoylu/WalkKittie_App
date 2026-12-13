@@ -11,6 +11,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.LocalDate
@@ -46,5 +47,25 @@ class HealthRepositoryImplTest {
         repository.updateSteps(900)
 
         verify(dao).updateSteps(any(), eq(900))
+    }
+
+    @Test
+    fun `updateTodayStepGoal updates today's row when it exists and skips when absent`() = runTest {
+        val today = LocalDate.now().toString()
+        whenever(dao.getStatsForDateOnce(today)).thenReturn(DailyStatsEntity(date = today, steps = 500, stepGoal = 8000))
+
+        repository.updateTodayStepGoal(5000)
+
+        verify(dao).updateStepGoal(today, 5000)
+    }
+
+    @Test
+    fun `updateTodayStepGoal does nothing when no row exists for today`() = runTest {
+        val today = LocalDate.now().toString()
+        whenever(dao.getStatsForDateOnce(today)).thenReturn(null)
+
+        repository.updateTodayStepGoal(5000)
+
+        verify(dao, never()).updateStepGoal(any(), any())
     }
 }

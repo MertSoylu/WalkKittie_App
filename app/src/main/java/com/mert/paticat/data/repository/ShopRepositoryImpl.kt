@@ -6,10 +6,13 @@ import com.mert.paticat.data.local.preferences.UserPreferencesRepository
 import com.mert.paticat.domain.model.EconomyConfig
 import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.ShopItem
+import com.mert.paticat.domain.repository.BuyAndFeedResult
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.ShopRepository
+import com.mert.paticat.domain.repository.StreakFreezePurchaseResult
 import com.mert.paticat.domain.repository.TokenPurchaseResult
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -41,14 +44,18 @@ class ShopRepositoryImpl @Inject constructor(
     }
 
     override suspend fun buyFood(item: ShopItem): Boolean = shopMutex.withLock {
-        val cat = catRepository.getCatOnce()
-        if (cat.coins < item.price) return@withLock false
-
         val currentQty = inventoryDao.getItem(item.id)?.quantity ?: 0
         if (currentQty >= EconomyConfig.MAX_INVENTORY_PER_ITEM) return@withLock false
 
-        catRepository.addCoins(-item.price, EconomySource.SHOP_PURCHASE, item.id)
-        inventoryDao.upsert(InventoryEntity(foodItemId = item.id, quantity = currentQty + 1))
+        if (!catRepository.spendCoins(item.price, EconomySource.SHOP_PURCHASE, item.id)) {
+            return@withLock false
+        }
+        try {
+            inventoryDao.upsert(InventoryEntity(foodItemId = item.id, quantity = currentQty + 1))
+        } catch (e: Throwable) {
+            catRepository.addCoins(item.price, EconomySource.SHOP_PURCHASE, "refund:${item.id}")
+            throw e
+        }
         true
     }
 
@@ -64,7 +71,26 @@ class ShopRepositoryImpl @Inject constructor(
         true
     }
 
+    override suspend fun buyAndFeed(item: ShopItem): BuyAndFeedResult = shopMutex.withLock {
+        val cat = catRepository.getCatOnce()
+        if (cat.hunger >= 100) return@withLock BuyAndFeedResult.ALREADY_FULL
+
+        if (!catRepository.spendCoins(item.price, EconomySource.SHOP_PURCHASE, item.id)) {
+            return@withLock BuyAndFeedResult.NOT_ENOUGH_GOLD
+        }
+        try {
+            catRepository.addHungerAndMood(item.hungerRestore, item.moodBoost)
+        } catch (e: Throwable) {
+            catRepository.addCoins(item.price, EconomySource.SHOP_PURCHASE, "refund:${item.id}")
+            throw e
+        }
+        BuyAndFeedResult.FED
+    }
+
     override fun tokensBoughtToday(): Flow<Int> = userPreferencesRepository.tokensBoughtToday
+
+    override fun tokensBoughtForDate(date: LocalDate): Flow<Int> =
+        userPreferencesRepository.tokensBoughtForDate(date)
 
     override suspend fun buyPlayToken(): TokenPurchaseResult = shopMutex.withLock {
         if (catRepository.getCatOnce().coins < EconomyConfig.PLAY_TOKEN_PRICE) {
@@ -74,13 +100,35 @@ class ShopRepositoryImpl @Inject constructor(
         if (!userPreferencesRepository.claimTokenPurchase(today, EconomyConfig.PLAY_TOKEN_DAILY_LIMIT)) {
             return@withLock TokenPurchaseResult.DAILY_LIMIT
         }
-        // Re-check after the reservation: gold may have been spent elsewhere in the meantime.
-        if (catRepository.getCatOnce().coins < EconomyConfig.PLAY_TOKEN_PRICE) {
+        if (!catRepository.spendCoins(EconomyConfig.PLAY_TOKEN_PRICE, EconomySource.TOKEN_PURCHASE, "play_token")) {
             userPreferencesRepository.releaseTokenPurchase(today)
             return@withLock TokenPurchaseResult.NOT_ENOUGH_GOLD
         }
-        catRepository.addCoins(-EconomyConfig.PLAY_TOKEN_PRICE, EconomySource.TOKEN_PURCHASE, "play_token")
-        catRepository.addPlayTokens(1)
+        try {
+            catRepository.addPlayTokens(1)
+        } catch (e: Throwable) {
+            catRepository.addCoins(EconomyConfig.PLAY_TOKEN_PRICE, EconomySource.TOKEN_PURCHASE, "refund:play_token")
+            userPreferencesRepository.releaseTokenPurchase(today)
+            throw e
+        }
         TokenPurchaseResult.BOUGHT
+    }
+
+    override suspend fun buyStreakFreeze(): StreakFreezePurchaseResult = shopMutex.withLock {
+        val currentFreezes = userPreferencesRepository.streakFreezeCount.first()
+        if (currentFreezes >= UserPreferencesRepository.MAX_STREAK_FREEZES) {
+            return@withLock StreakFreezePurchaseResult.MAX_REACHED
+        }
+        if (catRepository.getCatOnce().coins < EconomyConfig.STREAK_FREEZE_PRICE) {
+            return@withLock StreakFreezePurchaseResult.NOT_ENOUGH_GOLD
+        }
+        if (!userPreferencesRepository.reserveStreakFreeze()) {
+            return@withLock StreakFreezePurchaseResult.MAX_REACHED
+        }
+        if (!catRepository.spendCoins(EconomyConfig.STREAK_FREEZE_PRICE, EconomySource.STREAK_FREEZE_PURCHASE)) {
+            userPreferencesRepository.releaseStreakFreeze()
+            return@withLock StreakFreezePurchaseResult.NOT_ENOUGH_GOLD
+        }
+        StreakFreezePurchaseResult.BOUGHT
     }
 }

@@ -40,14 +40,15 @@ import com.mert.paticat.ui.theme.Motion
 fun PatiCatNavHost(
     navController: NavHostController,
     startDestination: String,
+    isOnboardingCompleted: Boolean = startDestination == Screen.Main.route,
     pendingDeepLink: String? = null,
     onConsumeDeepLink: () -> Unit = {},
     onOnboardingCompleted: () -> Unit = {}
 ) {
     var requestedTab by rememberSaveable { mutableIntStateOf(-1) }
 
-    LaunchedEffect(pendingDeepLink, startDestination) {
-        if (pendingDeepLink == null || startDestination != Screen.Main.route) return@LaunchedEffect
+    LaunchedEffect(pendingDeepLink, isOnboardingCompleted) {
+        if (pendingDeepLink == null || !isOnboardingCompleted) return@LaunchedEffect
         when (pendingDeepLink) {
             MainViewModel.DEEP_LINK_WALK -> {
                 navController.navigate(Screen.Walk.route) { launchSingleTop = true }

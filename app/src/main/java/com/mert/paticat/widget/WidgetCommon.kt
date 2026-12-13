@@ -192,6 +192,7 @@ internal object WidgetColors {
 
 internal fun deepLink(context: Context, link: String): Intent =
     Intent(context, MainActivity::class.java).apply {
+        action = "com.mert.paticat.WIDGET_DEEP_LINK.$link"
         putExtra(MainActivity.EXTRA_DEEP_LINK, link)
         flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }

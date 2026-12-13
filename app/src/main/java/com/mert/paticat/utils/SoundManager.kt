@@ -44,6 +44,10 @@ class SoundManager @Inject constructor(
     @Volatile
     private var enabled: Boolean = true
 
+    @Volatile
+    private var purrLoopRequested: Boolean = false
+
+    private val purrLock = Any()
     private var oneShotPurr: MediaPlayer? = null
     private var loopPurr: MediaPlayer? = null
 
@@ -64,41 +68,51 @@ class SoundManager @Inject constructor(
     fun playPurr() {
         if (!enabled) return
         scope.launch {
-            try {
-                val mp = oneShotPurr ?: createPurrPlayer(looping = false)?.also { oneShotPurr = it } ?: return@launch
-                if (mp.isPlaying) return@launch
-                mp.seekTo(0)
-                mp.start()
-            } catch (e: Exception) {
-                Log.w(TAG, "playPurr failed", e)
+            synchronized(purrLock) {
+                try {
+                    val mp = oneShotPurr ?: createPurrPlayer(looping = false)?.also { oneShotPurr = it } ?: return@launch
+                    if (mp.isPlaying) return@launch
+                    mp.seekTo(0)
+                    mp.start()
+                } catch (e: Exception) {
+                    Log.w(TAG, "playPurr failed", e)
+                }
             }
         }
     }
 
     fun startPurrLoop() {
         if (!enabled) return
+        purrLoopRequested = true
         scope.launch {
-            try {
-                val mp = loopPurr ?: createPurrPlayer(looping = true)?.also { loopPurr = it } ?: return@launch
-                mp.setVolume(0.55f, 0.55f)
-                if (!mp.isPlaying) {
-                    mp.seekTo(0)
-                    mp.start()
+            synchronized(purrLock) {
+                if (!purrLoopRequested || !enabled) return@launch
+                try {
+                    val mp = loopPurr ?: createPurrPlayer(looping = true)?.also { loopPurr = it } ?: return@launch
+                    if (!purrLoopRequested || !enabled) return@launch
+                    mp.setVolume(0.55f, 0.55f)
+                    if (!mp.isPlaying) {
+                        mp.seekTo(0)
+                        mp.start()
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "startPurrLoop failed", e)
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "startPurrLoop failed", e)
             }
         }
     }
 
     fun stopPurrLoop() {
-        try {
-            loopPurr?.let { mp ->
-                if (mp.isPlaying) mp.pause()
-                mp.seekTo(0)
+        purrLoopRequested = false
+        synchronized(purrLock) {
+            try {
+                loopPurr?.let { mp ->
+                    if (mp.isPlaying) mp.pause()
+                    mp.seekTo(0)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "stopPurrLoop failed", e)
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "stopPurrLoop failed", e)
         }
     }
 

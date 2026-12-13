@@ -105,6 +105,8 @@ import com.mert.paticat.ui.designsystem.SpeechBubble
 import com.mert.paticat.ui.designsystem.StepBars
 import com.mert.paticat.ui.designsystem.StepGauge
 import com.mert.paticat.ui.designsystem.StickerSurface
+import com.mert.paticat.ui.designsystem.enamel
+import com.mert.paticat.ui.designsystem.StageLight
 import com.mert.paticat.ui.designsystem.drawPaw
 import com.mert.paticat.ui.designsystem.dropIn
 import com.mert.paticat.ui.designsystem.rememberNumberFormat
@@ -201,6 +203,7 @@ fun TodayScreen(
 
             // HERO
             StickerSurface(Modifier.fillMaxWidth().dropIn(1), corner = 34.dp, elevation = 6.dp) {
+                if (goalReached) StageLight(Modifier.matchParentSize(), c.butter)
                 Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     StepGauge(
                         progress = state.progress,
@@ -414,7 +417,7 @@ private fun MiniStat(icon: ImageVector, value: String, unit: String, tint: Color
     val c = Kittie.colors
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(38.dp).clip(CircleShape).background(tint).border(2.dp, c.line, CircleShape),
+            Modifier.size(38.dp).clip(CircleShape).enamel(tint, 19.dp).border(2.dp, c.line, CircleShape),
             contentAlignment = Alignment.Center
         ) { Icon(icon, null, tint = c.onAccent, modifier = Modifier.size(20.dp)) }
         Spacer(Modifier.height(6.dp))
@@ -597,7 +600,10 @@ private fun CompanionCard(
         Column {
             SpeechBubble(message, Modifier.fillMaxWidth(), tailFraction = 0.14f)
             Row(verticalAlignment = Alignment.Bottom) {
-                LivingCat(catState, hunger, size = 108.dp, hatId = hatId, hearts = false, showShadow = false)
+                Box {
+                    StageLight(Modifier.matchParentSize(), Color.White, glints = catState == CatState.EXCITED)
+                    LivingCat(catState, hunger, size = 108.dp, hatId = hatId, hearts = false)
+                }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f).padding(bottom = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -650,7 +656,7 @@ private fun WalkCard(active: Boolean, elapsedSec: Int, onClick: () -> Unit, modi
                         style = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
-                val a = if (loop < 0.5f) 1f else 0.35f
+                val a = 0.675f + 0.325f * kotlin.math.sin(loop * 6.283f)
                 drawPaw(center + Offset(-8.dp.toPx(), 8.dp.toPx()), 13.dp.toPx(), c.tangerine.copy(alpha = a))
                 drawPaw(center + Offset(8.dp.toPx(), -8.dp.toPx()), 13.dp.toPx(), c.tangerine.copy(alpha = 1.35f - a))
             }

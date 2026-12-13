@@ -152,9 +152,15 @@ class StepCounterService : Service(), SensorEventListener {
             try {
                 val stats = healthRepository.getTodayStats().first()
                 val goal = userProfileRepository.getUserProfileOnce()?.dailyStepGoal ?: DEFAULT_STEP_GOAL
-                shownDate = LocalDate.now().toString()
-                shownSteps = stats.steps
-                shownGoal = goal
+                val today = LocalDate.now().toString()
+                if (shownDate.isEmpty()) {
+                    shownDate = today
+                    shownSteps = stats.steps
+                    shownGoal = goal
+                } else if (shownDate == today) {
+                    shownSteps = maxOf(shownSteps, stats.steps)
+                    shownGoal = goal
+                }
                 refreshLook()
                 refreshNotification()
             } catch (_: Exception) {
@@ -200,16 +206,25 @@ class StepCounterService : Service(), SensorEventListener {
                 return START_NOT_STICKY
             }
             ACTION_WALK_PAUSE -> {
-                scope.launch { walkSessionManager.pause() }
-                return START_STICKY
+                scope.launch {
+                    walkSessionManager.pause()
+                    if (!listening) stopSelf()
+                }
+                return if (listening) START_STICKY else START_NOT_STICKY
             }
             ACTION_WALK_RESUME -> {
-                scope.launch { walkSessionManager.resume() }
-                return START_STICKY
+                scope.launch {
+                    walkSessionManager.resume()
+                    if (!listening) stopSelf()
+                }
+                return if (listening) START_STICKY else START_NOT_STICKY
             }
             ACTION_WALK_FINISH -> {
-                scope.launch { walkSessionManager.finish() }
-                return START_STICKY
+                scope.launch {
+                    walkSessionManager.finish()
+                    if (!listening) stopSelf()
+                }
+                return if (listening) START_STICKY else START_NOT_STICKY
             }
             ACTION_SYNC -> {
                 if (!listening) {
@@ -381,7 +396,15 @@ class StepCounterService : Service(), SensorEventListener {
                     lastCounter >= 0 -> stepLedger.recordCounter(lastCounter, elapsed, today)
                     else -> null
                 }
-                snapshot?.let { onSnapshot(it) }
+                if (snapshot != null) {
+                    onSnapshot(snapshot)
+                } else if (shownDate.isNotEmpty() && shownDate != today) {
+                    // Midnight passed before any sensor event arrived after service restart:
+                    // clear stale yesterday display in notification, live counter, and widgets.
+                    val goal = userProfileRepository.getUserProfileOnce()?.dailyStepGoal ?: shownGoal
+                    stepCounterManager.clearLiveStepsIfStale(today)
+                    onSnapshot(StepSnapshot(date = today, steps = 0, stepGoal = goal))
+                }
             }
         } catch (e: CancellationException) {
             requeue(batch.drop(applied))

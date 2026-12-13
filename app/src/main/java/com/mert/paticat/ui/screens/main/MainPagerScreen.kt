@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.spring
 import com.mert.paticat.R
 import com.mert.paticat.ui.designsystem.PaperBackground
+import com.mert.paticat.ui.designsystem.enamel
 import com.mert.paticat.ui.designsystem.squishable
 import com.mert.paticat.ui.screens.cat.CatScreen
 import com.mert.paticat.ui.screens.history.HistoryScreen
@@ -118,7 +119,7 @@ fun MainPagerScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        PaperBackground(parallax = pager.currentPage + pager.currentPageOffsetFraction)
+        PaperBackground { pager.currentPage + pager.currentPageOffsetFraction }
 
         HorizontalPager(
             state = pager,
@@ -217,7 +218,7 @@ private fun KittieTabBar(pager: PagerState, onSelect: (Int) -> Unit, modifier: M
                 drawRoundRect(c.shadow, Offset(0f, 5.dp.toPx()), Size(size.width, size.height), CornerRadius(32.dp.toPx()))
             }
             .clip(shape)
-            .background(c.card)
+            .enamel(c.card, 32.dp)
             .drawBehind {
                 val k = trail.value
                 if (k >= 1f || trailFrom == trailTo) return@drawBehind
@@ -241,17 +242,19 @@ private fun KittieTabBar(pager: PagerState, onSelect: (Int) -> Unit, modifier: M
             .padding(6.dp)
     ) {
         val segW = maxWidth / Tabs.size
-        val pos = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, Tabs.size - 1f)
-        val frac = pos - pos.toInt()
-        val stretch = 1f + 0.32f * sin(PI * frac).toFloat()
+        fun position() = (pager.currentPage + pager.currentPageOffsetFraction).coerceIn(0f, Tabs.size - 1f)
         Box(
             Modifier
-                .offset(x = segW * pos)
+                .offset { androidx.compose.ui.unit.IntOffset((segW * position()).roundToPx(), 0) }
                 .width(segW)
                 .fillMaxHeight()
-                .graphicsLayer { scaleX = stretch; scaleY = 1f - (stretch - 1f) * 0.3f }
+                .graphicsLayer {
+                    val stretch = if (reduced) 0f else 0.28f * sin(PI * (position() % 1f)).toFloat()
+                    scaleX = 1f + stretch
+                    scaleY = 1f - stretch * 0.3f
+                }
                 .clip(RoundedCornerShape(26.dp))
-                .background(c.tangerine)
+                .enamel(c.tangerine, 26.dp)
                 .border(2.dp, c.line, RoundedCornerShape(26.dp))
         )
         Row(Modifier.fillMaxSize()) {

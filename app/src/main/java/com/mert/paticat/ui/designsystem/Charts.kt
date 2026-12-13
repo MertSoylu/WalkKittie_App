@@ -131,6 +131,13 @@ fun StepGauge(
             drawArc(c.line, start, sweepAll, false, tl, arcSize, style = Stroke(sw + outline * 2, cap = StrokeCap.Round))
             drawArc(c.paperDeep, start, sweepAll, false, tl, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
             val radius = arcSize.width / 2
+            // Short engraved graduation marks on the unfilled trail.
+            repeat(39) { i ->
+                val angle = (start + sweepAll * (i + 1) / 40f) * PI.toFloat() / 180
+                val dir = Offset(cos(angle), sin(angle))
+                drawLine(c.ink.copy(alpha = 0.23f), this.center + dir * (radius - sw * 0.19f),
+                    this.center + dir * (radius + sw * 0.19f), 1.4.dp.toPx(), StrokeCap.Round)
+            }
             val cx = tl.x + radius; val cy = tl.y + radius
             val p = anim.value
             if (p <= 0.001f) {
@@ -175,6 +182,10 @@ fun StepGauge(
                 ) else null
                 if (brush != null) drawArc(brush, start, sweep, false, tl, arcSize, style = Stroke(sw - 6.dp.toPx(), cap = StrokeCap.Round))
                 else drawArc(c.tangerine, start, sweep, false, tl, arcSize, style = Stroke(sw - 6.dp.toPx(), cap = StrokeCap.Round))
+                val lip = sw * 0.21f
+                drawArc(Color.White.copy(alpha = 0.32f), start, sweep, false,
+                    tl - Offset(lip, lip), Size(arcSize.width + 2 * lip, arcSize.height + 2 * lip),
+                    style = Stroke(sw * 0.1f, cap = StrokeCap.Round))
                 if (!reducedMotion) {
                     val g = glint
                     if (g in 0f..1f) {
@@ -201,8 +212,10 @@ fun StepGauge(
 /** Minimal paw glyph: one pad + four toes. */
 fun DrawScope.drawPaw(center: Offset, size: Float, color: Color) {
     drawOval(color, Offset(center.x - size * 0.42f, center.y - size * 0.05f), Size(size * 0.84f, size * 0.62f))
-    val toes = listOf(-0.5f to -0.32f, -0.18f to -0.58f, 0.18f to -0.58f, 0.5f to -0.32f)
-    toes.forEach { (dx, dy) -> drawCircle(color, size * 0.17f, Offset(center.x + dx * size, center.y + dy * size)) }
+    for (side in -1..1 step 2) {
+        drawCircle(color, size * 0.17f, center + Offset(side * 0.5f, -0.32f) * size)
+        drawCircle(color, size * 0.17f, center + Offset(side * 0.18f, -0.58f) * size)
+    }
 }
 
 /**
@@ -311,10 +324,13 @@ fun StepBars(
                         Box(
                             Modifier
                                 .fillMaxWidth()
-                                .fillMaxHeight((frac * grow.value).coerceAtLeast(0.035f))
-                                .graphicsLayer { transformOrigin = TransformOrigin(0.5f, 1f) }
+                                .fillMaxHeight(frac.coerceAtLeast(0.035f))
+                                .graphicsLayer {
+                                    transformOrigin = TransformOrigin(0.5f, 1f)
+                                    scaleY = grow.value.coerceAtLeast(0.035f)
+                                }
                                 .clip(RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = radius / 2, bottomEnd = radius / 2))
-                                .background(if (selected == i) c.butter else color)
+                                .enamel(if (selected == i) c.butter else color, radius)
                                 .border(if (days.size <= 7) 2.dp else 1.5.dp, c.line, RoundedCornerShape(topStart = radius, topEnd = radius, bottomStart = radius / 2, bottomEnd = radius / 2))
                         )
                         if (d.reached && days.size <= 7) {

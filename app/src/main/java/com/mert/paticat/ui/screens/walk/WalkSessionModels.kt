@@ -34,5 +34,6 @@ data class WalkSummary(
     val briskSec: Int,
     val coinsEarned: Int,
     val tokensEarned: Int,
-    val goalMet: Boolean
+    val goalMet: Boolean,
+    val hadTarget: Boolean = false
 )

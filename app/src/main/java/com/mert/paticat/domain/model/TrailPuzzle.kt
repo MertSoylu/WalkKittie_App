@@ -87,6 +87,9 @@ class TrailPuzzle private constructor(
                 initial[random.nextInt(cellCount)] = random.nextInt(4)
                 attempts++
             }
+            if (trailReaches(size, tiles, initial)) {
+                initial[0] = (0..3).first { Dir.LEFT !in connections(tiles[0], it) }
+            }
             return TrailPuzzle(size, tiles, initial, solution)
         }
 

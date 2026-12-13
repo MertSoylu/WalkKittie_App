@@ -14,17 +14,23 @@ import com.mert.paticat.domain.repository.TokenPurchaseResult
 import com.mert.paticat.utils.SoundEffect
 import com.mert.paticat.utils.SoundManager
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import javax.inject.Inject
 
 /**
  * Shared by the four activity screens. Tokens are spent per fishing cast; rewards go to coins and mood.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ActivitiesViewModel @Inject constructor(
     private val catRepository: CatRepository,
@@ -34,49 +40,56 @@ class ActivitiesViewModel @Inject constructor(
     private val soundManager: SoundManager
 ) : ViewModel() {
 
-    private val dailyCounters = combine(
-        userPreferencesRepository.fireflyGoldEarnedToday,
-        shopRepository.tokensBoughtToday()
-    ) { fireflyEarned, tokensBought -> fireflyEarned to tokensBought }
+    private val currentDate = MutableStateFlow(LocalDate.now())
+    private val castMutex = Mutex()
+    private val fishMutex = Mutex()
 
-    val uiState: StateFlow<ActivitiesUiState> = combine(
-        catRepository.getCat(),
-        fishLogRepository.observeFishLog(),
-        userPreferencesRepository.trailSolvedDate,
-        userPreferencesRepository.fireflyBest,
-        dailyCounters
-    ) { cat, fishLog, solvedDate, fireflyBest, (fireflyEarned, tokensBought) ->
-        val today = LocalDate.now()
-        ActivitiesUiState(
-            tokens = cat.playTokens,
-            coins = cat.coins,
-            catName = cat.name,
-            catState = cat.state,
-            hunger = cat.hunger,
-            equippedHatId = cat.equippedHatId,
-            fishLog = fishLog,
-            puzzleDay = today,
-            puzzleSolvedToday = solvedDate == today.toString(),
-            fireflyBest = fireflyBest,
-            fireflyGoldRemaining = (EconomyConfig.FIREFLY_DAILY_GOLD_CAP - fireflyEarned).coerceAtLeast(0),
-            tokensBoughtToday = tokensBought
-        )
+    val uiState: StateFlow<ActivitiesUiState> = currentDate.flatMapLatest { today ->
+        val dailyCounters = combine(
+            userPreferencesRepository.fireflyGoldForDate(today),
+            shopRepository.tokensBoughtForDate(today)
+        ) { fireflyEarned, tokensBought -> fireflyEarned to tokensBought }
+
+        combine(
+            catRepository.getCat(),
+            fishLogRepository.observeFishLog(),
+            userPreferencesRepository.trailSolvedDate,
+            userPreferencesRepository.fireflyBest,
+            dailyCounters
+        ) { cat, fishLog, solvedDate, fireflyBest, (fireflyEarned, tokensBought) ->
+            ActivitiesUiState(
+                tokens = cat.playTokens,
+                coins = cat.coins,
+                catName = cat.name,
+                catState = cat.state,
+                hunger = cat.hunger,
+                equippedHatId = cat.equippedHatId,
+                fishLog = fishLog,
+                puzzleDay = today,
+                puzzleSolvedToday = solvedDate == today.toString(),
+                fireflyBest = fireflyBest,
+                fireflyGoldRemaining = (EconomyConfig.FIREFLY_DAILY_GOLD_CAP - fireflyEarned).coerceAtLeast(0),
+                tokensBoughtToday = tokensBought
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ActivitiesUiState())
 
-    private var pendingCasts = 0
+    fun refreshOnResume() {
+        val now = LocalDate.now()
+        if (currentDate.value != now) currentDate.value = now
+    }
 
-    fun spendToken(): Boolean {
-        if (uiState.value.tokens - pendingCasts <= 0) return false
-        pendingCasts++
-        soundManager.play(SoundEffect.SPLASH)
+    /** Atomically spends one play token in storage before starting a fishing cast. */
+    fun spendTokenForCast(onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
-            try {
-                catRepository.spendPlayToken()
-            } finally {
-                pendingCasts--
+            val spent = castMutex.withLock { catRepository.spendPlayToken() }
+            if (spent) {
+                soundManager.play(SoundEffect.SPLASH)
+            } else {
+                soundManager.play(SoundEffect.SOFT_REJECT)
             }
+            onResult(spent)
         }
-        return true
     }
 
     /** Buys one play token with gold from the fishing screen. */
@@ -92,40 +105,59 @@ class ActivitiesViewModel @Inject constructor(
 
     /**
      * Immediately persists a newly reeled fish into the Lake Log (count += 1) so it is never lost
-     * if the user sells, feeds, or exits the screen.
+     * if the user sells, feeds, or exits the screen. Serialized with sell/feed so immediate
+     * actions on CatchCard never race ahead of the insert.
      */
     fun recordCatch(id: String) {
         soundManager.play(SoundEffect.CELEBRATE)
-        viewModelScope.launch { fishLogRepository.keepFish(id) }
+        viewModelScope.launch {
+            fishMutex.withLock { fishLogRepository.keepFish(id) }
+        }
     }
 
     /** Sells one held fish of species [id] for its coin value. */
     fun sellFish(id: String) {
-        soundManager.play(SoundEffect.COIN)
-        viewModelScope.launch { fishLogRepository.sellFish(id) }
+        viewModelScope.launch {
+            val sold = fishMutex.withLock { fishLogRepository.sellFish(id) }
+            soundManager.play(if (sold) SoundEffect.COIN else SoundEffect.SOFT_REJECT)
+        }
     }
 
     /** Feeds one held fish of species [id] to the cat. Refused when the cat is already full. */
     fun feedFish(id: String) {
         val species = FishCatalog.byId(id) ?: return
-        soundManager.play(SoundEffect.FEED)
         viewModelScope.launch {
-            catRepository.markUserInteraction()
-            fishLogRepository.feedFish(species)
+            val fed = fishMutex.withLock {
+                catRepository.markUserInteraction()
+                fishLogRepository.feedFish(species)
+            }
+            if (fed) {
+                userPreferencesRepository.markWelcomeFed()
+                soundManager.play(SoundEffect.FEED)
+                soundManager.playPurr()
+            } else {
+                soundManager.play(SoundEffect.SOFT_REJECT)
+            }
         }
     }
 
-    fun puzzleSeed(offset: Long = 0L): Long =
-        (LocalDate.now().toEpochDay() + offset) * PUZZLE_SEED_MULTIPLIER + PUZZLE_SEED_SALT
+    fun puzzleSeed(offset: Long = 0L, day: LocalDate = currentDate.value): Long =
+        (day.toEpochDay() + offset) * PUZZLE_SEED_MULTIPLIER + PUZZLE_SEED_SALT
 
-    /** Pays the trail reward once per day. */
-    fun puzzleSolved(moves: Int, practice: Boolean = false) {
+    /** Pays the trail reward once per day and reports whether gold was actually claimed. */
+    fun puzzleSolved(moves: Int, practice: Boolean = false, onClaimed: (Boolean) -> Unit = {}) {
         soundManager.play(SoundEffect.CELEBRATE)
-        if (practice) return
+        if (practice) {
+            onClaimed(false)
+            return
+        }
         viewModelScope.launch {
-            if (userPreferencesRepository.claimTrailReward(LocalDate.now())) {
+            val today = LocalDate.now()
+            val claimed = userPreferencesRepository.claimTrailReward(today)
+            if (claimed) {
                 catRepository.addCoins(EconomyConfig.TRAIL_DAILY_GOLD, EconomySource.ACTIVITY_REWARD, "trail_daily:$moves")
             }
+            onClaimed(claimed)
         }
     }
 

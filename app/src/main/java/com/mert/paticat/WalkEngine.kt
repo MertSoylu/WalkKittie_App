@@ -191,7 +191,8 @@ class WalkEngine(
             briskSec = (c.briskMs / 1000L).toInt(),
             coinsEarned = c.coins,
             tokensEarned = WalkTempo.tokensFor(c.steps, c.fastMs),
-            goalMet = targetMin == null || durationSec >= targetMin * 60
+            goalMet = targetMin == null || durationSec >= targetMin * 60,
+            hadTarget = targetMin != null
         )
     }
 

@@ -111,6 +111,13 @@ class StepLedger @Inject constructor(
             }
         }
 
+    /** Clears persisted step baseline under the ledger lock (used on full data reset). */
+    suspend fun reset() {
+        mutex.withLock {
+            stateStore.clear()
+        }
+    }
+
     private suspend fun process(
         today: String,
         elapsedMs: Long,
@@ -126,7 +133,8 @@ class StepLedger @Inject constructor(
         var legacyPayout = 0
         if (previous == null) {
             seed = dailyStatsDao.getStatsForDateOnce(today)?.steps?.toLong() ?: 0L
-            stateStore.loadLegacyProgress()?.let { legacy ->
+            val legacy = stateStore.loadLegacyProgress()
+            if (legacy != null) {
                 if (legacy.date == today) {
                     initialRewarded = legacy.rewardedSteps
                 } else {
@@ -134,6 +142,10 @@ class StepLedger @Inject constructor(
                     val legacySteps = dailyStatsDao.getStatsForDateOnce(legacy.date)?.steps?.toLong() ?: 0L
                     legacyPayout = StepBaselineCalculator.rewardsFor(legacySteps, legacy.rewardedSteps).coins
                 }
+            } else if (seed > 0L) {
+                // Restored from backup or cleared prefs while today's steps already exist in DB:
+                // assume whole-coin steps were already rewarded so restore cannot double-pay gold.
+                initialRewarded = (seed / EconomyConfig.STEPS_PER_COIN) * EconomyConfig.STEPS_PER_COIN
             }
         }
 
@@ -148,14 +160,20 @@ class StepLedger @Inject constructor(
             counterResetsOnReboot = counterResetsOnReboot
         )
 
-        // A running walk pays for the steps it is given (in coins held until the walk ends). Those
-        // steps move the passive cursor forward so they are never paid a second time.
-        val walkTookSteps = walkSessionManager.consumeSteps(
-            from = advance.state.rewardedSteps,
+        // Only steps newly counted on this reading belong to an active walk, not unpaid passive
+        // steps taken before the walk started (or while paused). Move the passive cursor forward
+        // by only those walk steps so passive remainders are neither lost nor paid twice.
+        val previousDaySteps = if (advance.closedDay != null) 0L else (previous?.steps ?: seed)
+        val newSteps = (advance.state.steps - previousDaySteps).coerceAtLeast(0L)
+        val walkTookSteps = newSteps > 0L && walkSessionManager.consumeSteps(
+            from = previousDaySteps,
             to = advance.state.steps
         )
         val todayGrant = if (walkTookSteps) {
-            RewardGrant(coins = 0, rewardedSteps = advance.state.steps)
+            RewardGrant(
+                coins = 0,
+                rewardedSteps = (advance.state.rewardedSteps + newSteps).coerceAtMost(advance.state.steps)
+            )
         } else {
             StepBaselineCalculator.rewardsFor(advance.state.steps, advance.state.rewardedSteps)
         }
@@ -201,7 +219,7 @@ class StepLedger @Inject constructor(
             }
         }
 
-        stepCounterManager.updateLiveSteps(steps)
+        stepCounterManager.updateLiveSteps(todayState.date, steps)
         return StepSnapshot(
             date = todayState.date,
             steps = steps,

@@ -2,274 +2,224 @@ package com.mert.paticat.ui.screens.activities
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mert.paticat.R
 import com.mert.paticat.domain.model.CatState
-import com.mert.paticat.ui.designsystem.ButtonSize
-import com.mert.paticat.ui.designsystem.ConfettiBurst
-import com.mert.paticat.ui.designsystem.KittieButton
-import com.mert.paticat.ui.designsystem.KittieDialog
-import com.mert.paticat.ui.designsystem.KittieTag
-import com.mert.paticat.ui.designsystem.LivingCat
-import com.mert.paticat.ui.designsystem.StickerSurface
+import com.mert.paticat.ui.designsystem.*
 import com.mert.paticat.ui.screens.walk.formatClock
 import com.mert.paticat.ui.theme.Kittie
-import com.mert.paticat.ui.theme.contentOn
-import kotlinx.coroutines.cancelAndJoin
+import com.mert.paticat.ui.theme.Motion
+import com.mert.paticat.ui.theme.LocalReducedMotion
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.math.cos
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
-/**
- * Purr break: 4 s inhale / 6 s exhale.
- * Keeps the screen awake, plays gentle looping purr audio, syncs the cat's rise/breath
- * with the halo, and finishes cleanly on 00:00 with reward feedback.
- */
+private enum class Rest { CHOOSE, BREATHE, FINISHED }
+
 @Composable
 fun PurrScreen(onBack: () -> Unit, viewModel: ActivitiesViewModel = hiltViewModel()) {
-    val s by viewModel.uiState.collectAsStateWithLifecycle()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        viewModel.refreshOnResume()
+        onPauseOrDispose {}
+    }
     val c = Kittie.colors
-    val haptics = LocalHapticFeedback.current
     val view = LocalView.current
-
+    val feedback = LocalHapticFeedback.current
+    var rest by remember { mutableStateOf(Rest.CHOOSE) }
     var minutes by remember { mutableIntStateOf(5) }
-    var phase by remember { mutableIntStateOf(0) } // 0 pick, 1 breathing, 2 done
-    var left by remember { mutableIntStateOf(0) }
-    var completedMinutes by remember { mutableIntStateOf(0) }
-    var grantedCoins by remember { mutableStateOf<Int?>(null) }
-    var inhale by remember { mutableStateOf(true) }
-    var askLeave by remember { mutableStateOf(false) }
-    val breath = remember { Animatable(0f) }
-
-    // Keep screen awake and play looping purr audio while breathing
-    DisposableEffect(phase, view) {
-        val keepAwake = phase == 1
-        view.keepScreenOn = keepAwake
-        if (keepAwake) viewModel.startPurrLoop() else viewModel.stopPurrLoop()
-        onDispose {
-            view.keepScreenOn = false
-            viewModel.stopPurrLoop()
+    var elapsed by remember { mutableIntStateOf(0) }
+    var coins by remember { mutableStateOf<Int?>(null) }
+    var confirm by remember { mutableStateOf(false) }
+    val active = rest == Rest.BREATHE
+    val done = rest == Rest.FINISHED
+    val duration = minutes * 60
+    val inhale = elapsed % 10 < 4
+    val reduced = LocalReducedMotion.current
+    val breath = remember { mutableFloatStateOf(0f) }
+    fun finish() {
+        if (rest != Rest.BREATHE) return
+        confirm = false
+        val completed = elapsed / 60
+        if (completed == 0) {
+            onBack()
+            return
         }
+        rest = Rest.FINISHED
+        viewModel.purrFinished(completed) { coins = it }
     }
 
-    val handleBack = {
-        if (phase == 1) askLeave = true else onBack()
-    }
-    BackHandler(enabled = phase == 1) { askLeave = true }
-
-    LaunchedEffect(phase) {
-        if (phase != 1) return@LaunchedEffect
-        left = minutes * 60
-        // Run breath animation as a child job that is cancelled the instant left reaches 0
-        val breathJob = launch {
-            while (isActive) {
-                inhale = true
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                breath.animateTo(1f, tween(4000, easing = FastOutSlowInEasing))
-                inhale = false
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                breath.animateTo(0f, tween(6000, easing = FastOutSlowInEasing))
+    BackHandler(active) { confirm = true }
+    if (active) {
+        DisposableEffect(view) {
+            val wasAwake = view.keepScreenOn
+            view.keepScreenOn = true
+            viewModel.startPurrLoop()
+            onDispose {
+                view.keepScreenOn = wasAwake
+                viewModel.stopPurrLoop()
             }
         }
-        while (isActive && left > 0) {
-            delay(1000)
-            left--
+        // Keep phase and timer on the same clock even when system animation scale is zero.
+        LaunchedEffect(Unit) {
+            while (elapsed < duration) {
+                delay(1000)
+                elapsed++
+            }
+            finish()
         }
-        breathJob.cancelAndJoin()
-        breath.animateTo(0f, tween(300))
-        completedMinutes = minutes
-        viewModel.purrFinished(minutes) { grantedCoins = it }
-        phase = 2
+        LaunchedEffect(inhale) {
+            feedback.performHapticFeedback(if (inhale) HapticFeedbackType.SegmentTick else HapticFeedbackType.TextHandleMove)
+            if (reduced) return@LaunchedEffect
+            val start = withFrameMillis { it }
+            val span = if (inhale) 4000f else 6000f
+            var fraction = 0f
+            while (fraction < 1f) {
+                fraction = withFrameMillis { ((it - start) / span).coerceIn(0f, 1f) }
+                val eased = 0.5f - 0.5f * cos(PI.toFloat() * fraction)
+                breath.floatValue = if (inhale) eased else 1f - eased
+            }
+        }
     }
 
-    val total = minutes * 60
-    val warm = if (phase == 1 && total > 0) 1f - left / total.toFloat() else if (phase == 2) 1f else 0f
-    val earnedMood = viewModel.purrRewardFor(completedMinutes).first
-
-    Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(lerp(c.paper, c.blush, warm * 0.45f), lerp(c.paperDeep, c.tangerine, warm * 0.3f)))
-        )
-    ) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            ActivityTopBar(handleBack, s.tokens, s.coins)
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(300.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val b = breath.value
-                    for (k in 4 downTo 1) {
-                        drawCircle(Color.White.copy(alpha = 0.10f * k), size.minDimension / 2 * (0.55f + b * 0.12f * k + 0.08f * k))
+    Box(Modifier.fillMaxSize()) {
+        Landscape(Activity.PURR, Modifier.matchParentSize())
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            GameBar(state) { if (active) confirm = true else onBack() }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                val diameter = minOf(maxWidth, maxHeight, 420.dp)
+                Box(Modifier.size(diameter).dropIn(1), contentAlignment = Alignment.Center) {
+                    Lotus(Modifier.matchParentSize(), elapsed.toFloat() / duration, done) {
+                        if (active) breath.floatValue else 0.32f
                     }
-                    if (phase == 1 && total > 0) {
-                        val inset = 6.dp.toPx()
-                        drawArc(
-                            c.line.copy(alpha = 0.6f), -90f, 360f * (1f - left / total.toFloat()), false,
-                            Offset(inset, inset), Size(size.width - inset * 2, size.height - inset * 2),
-                            style = Stroke(4.dp.toPx(), cap = StrokeCap.Round)
-                        )
+                    LivingCat(if (done) CatState.EXCITED else CatState.HAPPY, if (done) 90 else 30,
+                        size = diameter * 0.53f, hatId = state.equippedHatId, bumpKey = if (done) 1L else 0L,
+                        modifier = Modifier.graphicsLayer {
+                            val b = if (active) breath.floatValue else 0f
+                            translationY = size.height * (0.04f - 0.085f * b)
+                            scaleX = 1f + b * 0.035f
+                            scaleY = 1f + b * 0.065f
+                        })
+                }
+            }
+            StickerSurface(Modifier.fillMaxWidth().dropIn(2), contentPadding = PaddingValues(18.dp)) {
+                Column(Modifier.fillMaxWidth().animateContentSize(Motion.pop()).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val cue = when {
+                        done -> R.string.purr_done
+                        !active -> R.string.purr_pick
+                        inhale -> R.string.purr_inhale
+                        else -> R.string.purr_exhale
+                    }
+                    AnimatedContent(cue, transitionSpec = {
+                        (fadeIn(tween(500)) + scaleIn(tween(520), 0.94f)).togetherWith(fadeOut(tween(260)))
+                    }, label = "breathingCue") {
+                        Text(stringResource(it), color = c.ink, style = MaterialTheme.typography.headlineSmall,
+                            textAlign = TextAlign.Center)
+                    }
+                    when (rest) {
+                        Rest.CHOOSE -> {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                for (length in listOf(3, 5, 10)) {
+                                    val chosen = length == minutes
+                                    KittieButton(stringResource(R.string.walk_min, length), { minutes = length },
+                                        Modifier.weight(1f).semantics { selected = chosen },
+                                        if (chosen) c.blush else c.paperDeep, size = ButtonSize.Small)
+                                }
+                            }
+                            KittieButton(stringResource(R.string.walk_start), { rest = Rest.BREATHE }, Modifier.fillMaxWidth(), c.blush)
+                        }
+                        Rest.BREATHE -> {
+                            Text(formatClock(duration - elapsed), color = c.inkSoft, style = MaterialTheme.typography.titleLarge)
+                            KittieButton(stringResource(R.string.purr_stop), { confirm = true }, Modifier.fillMaxWidth(),
+                                c.paperDeep, size = ButtonSize.Medium)
+                        }
+                        Rest.FINISHED -> {
+                            coins?.let {
+                                val mood = viewModel.purrRewardFor(elapsed / 60).first
+                                KittieTag(if (it > 0) stringResource(R.string.purr_reward_summary, mood, it)
+                                    else stringResource(R.string.purr_reward_mood_only, mood))
+                            }
+                            KittieButton(stringResource(R.string.walk_done), onBack, Modifier.fillMaxWidth())
+                        }
                     }
                 }
-                LivingCat(
-                    state = if (phase == 2) CatState.EXCITED else CatState.HAPPY,
-                    hunger = if (phase == 2) 90 else 30,
-                    size = 190.dp,
-                    hatId = s.equippedHatId,
-                    hearts = phase == 2,
-                    bumpKey = if (phase == 2) 1L else 0L,
-                    modifier = Modifier
-                        .padding(top = 20.dp)
-                        .graphicsLayer {
-                            if (phase == 1) {
-                                val b = breath.value
-                                scaleX = 1f + b * 0.05f
-                                scaleY = 1f + b * 0.06f
-                                translationY = -b * 8.dp.toPx()
-                            }
-                        }
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            AnimatedContent(
-                targetState = when (phase) { 0 -> "pick"; 1 -> if (inhale) "in" else "out"; else -> "done" },
-                transitionSpec = { fadeIn(tween(600)).togetherWith(fadeOut(tween(400))) },
-                label = "purrText"
-            ) { k ->
-                Text(
-                    when (k) {
-                        "pick" -> stringResource(R.string.purr_pick)
-                        "in" -> stringResource(R.string.purr_inhale)
-                        "out" -> stringResource(R.string.purr_exhale)
-                        else -> stringResource(R.string.purr_done)
-                    },
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = c.ink,
-                    textAlign = TextAlign.Center
-                )
-            }
-            if (phase == 1) {
-                Text(formatClock(left), style = MaterialTheme.typography.titleLarge, color = c.inkSoft)
-            } else if (phase == 2 && earnedMood > 0 && grantedCoins != null) {
-                Spacer(Modifier.height(8.dp))
-                val coins = grantedCoins ?: 0
-                KittieTag(
-                    if (coins > 0) stringResource(R.string.purr_reward_summary, earnedMood, coins)
-                    else stringResource(R.string.purr_reward_mood_only, earnedMood),
-                    color = c.butter
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            when (phase) {
-                0 -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        listOf(3, 5, 10).forEach { m ->
-                            val sel = m == minutes
-                            StickerSurface(
-                                Modifier.weight(1f).height(60.dp),
-                                color = if (sel) c.blush else c.card,
-                                onClick = { minutes = m },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    stringResource(R.string.walk_min, m),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = if (sel) contentOn(c.blush) else c.ink
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    KittieButton(stringResource(R.string.walk_start), { phase = 1 }, Modifier.fillMaxWidth(), color = c.blush)
-                }
-                1 -> KittieButton(
-                    stringResource(R.string.purr_stop),
-                    onClick = { askLeave = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = c.card
-                )
-                else -> KittieButton(stringResource(R.string.walk_done), onBack, Modifier.fillMaxWidth())
             }
         }
-        if (phase == 2) ConfettiBurst(trigger = phase, origin = Offset(0.5f, 0.4f))
-    }
-
-    if (askLeave) {
-        KittieDialog(
-            title = stringResource(R.string.purr_leave_title),
-            onDismiss = { askLeave = false }
-        ) {
-            Text(stringResource(R.string.purr_leave_body), style = MaterialTheme.typography.bodyMedium, color = c.inkSoft)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                KittieButton(stringResource(R.string.ui_cancel), { askLeave = false }, Modifier.weight(1f), color = c.card, size = ButtonSize.Medium)
-                KittieButton(
-                    stringResource(R.string.purr_stop),
-                    onClick = {
-                        askLeave = false
-                        val done = (total - left) / 60
-                        if (done > 0) {
-                            completedMinutes = done
-                            viewModel.purrFinished(done) { grantedCoins = it }
-                            phase = 2
-                        } else {
-                            onBack()
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    color = c.blush,
-                    size = ButtonSize.Medium
-                )
-            }
-        }
+        if (confirm && active) LeaveGame(R.string.purr_leave_title, R.string.purr_leave_body,
+            R.string.purr_stop, { confirm = false }, ::finish)
     }
 }
 
-private fun lerp(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t.coerceIn(0f, 1f))
+@Composable
+internal fun Lotus(modifier: Modifier, progress: Float, finished: Boolean, breath: () -> Float) {
+    val clock by rememberFrameSeconds()
+    val c = Kittie.colors
+    val fill = if (c.isDark) Color(0xFF34395D) else Color(0xFFFFF2D8)
+    val rim = if (c.isDark) c.butter else Color(0xFF934556)
+    Canvas(modifier) {
+        val b = breath()
+        val r = size.minDimension * 0.46f
+        if (r <= 0f) return@Canvas
+        val t = clock
+        bloom(center, r * 1.38f, Color(0xA6FFF5D3))
+        for (ring in 0..1) {
+            val radius = r * (0.70f + b * 0.28f - ring * 0.08f)
+            val color = if (ring == 0) Color(0xB3FFF2D0) else Color(0xABFF9B93)
+            repeat(12) {
+                petal(center, radius / 2, it * 30f + ring * 15f + (1 - 2 * ring) * b * 14, color)
+            }
+        }
+        drawCircle(fill, r * (0.58f + 0.08f * b))
+        drawCircle(Color.White.copy(alpha = 0.65f), r, style = Stroke(1.5.dp.toPx()))
+        if (progress > 0f) {
+            val d = Offset(r, r)
+            drawArc(rim, -90f, 360f * progress, false, center - d, Size(2 * r, 2 * r),
+                style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+            val a = PI.toFloat() * (progress * 2 - 0.5f)
+            val head = center + Offset(cos(a), sin(a)) * r
+            drawCircle(rim, r * 0.062f, head)
+            drawSparkle(head, r * 0.045f, Color.White)
+        }
+        repeat(24) { i ->
+            val theta = i * PI.toFloat() / 12 + t * 0.055f
+            val p = center + Offset(cos(theta), sin(theta)) * r * (0.88f + 0.11f * sin(i + t * 0.72f))
+            val spark = r * (0.024f + 0.011f * sin(i + t * 2))
+            if (finished && i % 3 == 0) flower(p, spark * 1.8f, Color.White)
+            else drawSparkle(p, spark, Color.White)
+        }
+    }
+}

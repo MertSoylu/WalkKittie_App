@@ -17,4 +17,5 @@ interface HealthRepository {
 
     suspend fun updateSteps(steps: Int)
     suspend fun updateCalories(calories: Int)
+    suspend fun updateTodayStepGoal(stepGoal: Int)
 }

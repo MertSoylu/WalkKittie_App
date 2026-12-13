@@ -17,12 +17,14 @@ import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.UserProfileRepository
 import com.mert.paticat.domain.repository.WalkSessionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -33,6 +35,7 @@ import javax.inject.Inject
  * App-level state: start destination, theme/unit/haptics preferences, deep-link routing,
  * live streak calculation (with Streak Freeze protection), and milestone sticker unlocks.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
@@ -71,8 +74,17 @@ class MainViewModel @Inject constructor(
         .catch { emit(CatCoat.ORANGE) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, CatCoat.ORANGE)
 
+    private val currentDate = MutableStateFlow(LocalDate.now())
+
     private val _pendingDeepLink = MutableStateFlow<String?>(null)
     val pendingDeepLink: StateFlow<String?> = _pendingDeepLink.asStateFlow()
+
+    fun onAppResumed() {
+        val now = LocalDate.now()
+        if (currentDate.value != now) {
+            currentDate.value = now
+        }
+    }
 
     fun setDeepLink(target: String?) {
         if (!target.isNullOrBlank()) _pendingDeepLink.value = target
@@ -94,21 +106,21 @@ class MainViewModel @Inject constructor(
      */
     private fun observeAndUpdateStreak() {
         viewModelScope.launch {
-            try {
-                preferencesRepository.grantWeeklyFreezeIfDue(LocalDate.now())
-            } catch (_: Exception) {
-                // Non-fatal
-            }
-
-            val today = LocalDate.now()
-            val rangeStart = today.minusDays(STREAK_LOOKBACK_DAYS)
-            combine(
-                userProfileRepository.getUserProfile(),
-                healthRepository.getStatsForDateRange(rangeStart, today),
-                preferencesRepository.frozenDates,
-                preferencesRepository.streakFreezeCount
-            ) { profile, stats, frozenDates, freezeCount ->
-                Quad(profile, stats, frozenDates, freezeCount)
+            currentDate.flatMapLatest { today ->
+                try {
+                    preferencesRepository.grantWeeklyFreezeIfDue(today)
+                } catch (_: Exception) {
+                    // Non-fatal
+                }
+                val rangeStart = today.minusDays(STREAK_LOOKBACK_DAYS)
+                combine(
+                    userProfileRepository.getUserProfile(),
+                    healthRepository.getStatsForDateRange(rangeStart, today),
+                    preferencesRepository.frozenDates,
+                    preferencesRepository.streakFreezeCount
+                ) { profile, stats, frozenDates, freezeCount ->
+                    Quad(profile, stats, frozenDates, freezeCount)
+                }
             }.catch { e ->
                 if (BuildConfig.DEBUG) {
                     android.util.Log.e("MainViewModel", "Streak observation failed", e)

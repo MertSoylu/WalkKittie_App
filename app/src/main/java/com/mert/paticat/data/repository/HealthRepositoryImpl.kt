@@ -49,20 +49,29 @@ class HealthRepositoryImpl @Inject constructor(
     override fun getActiveDayCount(): Flow<Int> = dailyStatsDao.getActiveDayCount()
 
     override suspend fun updateSteps(steps: Int) {
-        val existing = dailyStatsDao.getStatsForDateOnce(today)
+        val dateKey = today
+        val existing = dailyStatsDao.getStatsForDateOnce(dateKey)
         if (existing != null) {
-            dailyStatsDao.updateSteps(today, steps)
+            dailyStatsDao.updateSteps(dateKey, steps)
         } else {
-            dailyStatsDao.insertDailyStats(DailyStatsEntity(date = today, steps = steps))
+            dailyStatsDao.insertDailyStats(DailyStatsEntity(date = dateKey, steps = steps))
         }
     }
 
     override suspend fun updateCalories(calories: Int) {
-        val existing = dailyStatsDao.getStatsForDateOnce(today)
+        val dateKey = today
+        val existing = dailyStatsDao.getStatsForDateOnce(dateKey)
         if (existing != null) {
-            dailyStatsDao.updateCalories(today, calories)
+            dailyStatsDao.updateCalories(dateKey, calories)
         } else {
-            dailyStatsDao.insertDailyStats(DailyStatsEntity(date = today, caloriesBurned = calories))
+            dailyStatsDao.insertDailyStats(DailyStatsEntity(date = dateKey, caloriesBurned = calories))
+        }
+    }
+
+    override suspend fun updateTodayStepGoal(stepGoal: Int) {
+        val dateKey = today
+        if (dailyStatsDao.getStatsForDateOnce(dateKey) != null) {
+            dailyStatsDao.updateStepGoal(dateKey, stepGoal)
         }
     }
 }

@@ -117,6 +117,16 @@ class WalkEngineTest {
         assertEquals(500, summary.steps)
         assertEquals(1, summary.tokensEarned)
         assertTrue(summary.goalMet)
+        assertFalse(summary.hadTarget)
+    }
+
+    @Test
+    fun `summary marks hadTarget only for timed walks`() {
+        val timed = WalkEngine(startTimeMs = 0L, targetMin = 15, nowMs = 0L)
+        val free = WalkEngine(startTimeMs = 0L, targetMin = null, nowMs = 0L)
+
+        assertTrue(timed.summary(nowMs = 10_000L).hadTarget)
+        assertFalse(free.summary(nowMs = 90_000L).hadTarget)
     }
 
     @Test

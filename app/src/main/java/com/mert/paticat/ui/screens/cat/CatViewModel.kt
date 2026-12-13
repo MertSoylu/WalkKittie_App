@@ -10,29 +10,33 @@ import com.mert.paticat.domain.model.CatCoat
 import com.mert.paticat.domain.model.CosmeticCatalog
 import com.mert.paticat.domain.model.CosmeticCategory
 import com.mert.paticat.domain.model.EconomyConfig
-import com.mert.paticat.domain.model.EconomySource
 import com.mert.paticat.domain.model.ShopItem
+import com.mert.paticat.domain.repository.BuyAndFeedResult
 import com.mert.paticat.domain.repository.CatRepository
 import com.mert.paticat.domain.repository.CosmeticRepository
 import com.mert.paticat.domain.repository.HealthRepository
 import com.mert.paticat.domain.repository.ShopRepository
+import com.mert.paticat.domain.repository.StreakFreezePurchaseResult
 import com.mert.paticat.domain.repository.TokenPurchaseResult
 import com.mert.paticat.utils.SoundEffect
 import com.mert.paticat.utils.SoundManager
 import com.mert.paticat.widget.WidgetUpdater
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CatViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -44,6 +48,7 @@ class CatViewModel @Inject constructor(
     private val soundManager: SoundManager
 ) : ViewModel() {
 
+    private val currentDate = MutableStateFlow(LocalDate.now())
     private val reactionState = MutableStateFlow(ReactionState())
 
     private val metaFlow = combine(
@@ -51,9 +56,14 @@ class CatViewModel @Inject constructor(
         userPreferencesRepository.streakFreezeCount,
         healthRepository.getTotalSteps(),
         healthRepository.getActiveDayCount(),
-        shopRepository.tokensBoughtToday()
+        currentDate.flatMapLatest { shopRepository.tokensBoughtForDate(it) }
     ) { userName, freezes, totalSteps, activeDays, tokensBought ->
         MetaData(userName, freezes, BondTier.forProgress(totalSteps, activeDays), tokensBought)
+    }
+
+    fun refreshOnResume() {
+        val now = LocalDate.now()
+        if (currentDate.value != now) currentDate.value = now
     }
 
     val uiState: StateFlow<CatUiState> = combine(
@@ -171,21 +181,25 @@ class CatViewModel @Inject constructor(
         val item = ShopItem.getById(itemId) ?: return
         viewModelScope.launch {
             catRepository.markUserInteraction()
-            val cat = catRepository.getCatOnce()
-            if (cat.hunger >= MAX_HUNGER) {
-                emitReaction(CatReaction.ALREADY_FULL)
-                return@launch
-            }
-            if (cat.coins < item.price) {
-                soundManager.play(SoundEffect.SOFT_REJECT)
-                emitReaction(CatReaction.NOT_ENOUGH_GOLD)
-                return@launch
-            }
-            if (shopRepository.buyFood(item) && shopRepository.feedCatWithItem(item)) {
-                userPreferencesRepository.markWelcomeFed()
-                soundManager.play(SoundEffect.FEED)
-                soundManager.playPurr()
-                emitReaction(CatReaction.YUM, lastFedItemId = itemId)
+            when (shopRepository.buyAndFeed(item)) {
+                BuyAndFeedResult.FED -> {
+                    userPreferencesRepository.markWelcomeFed()
+                    soundManager.play(SoundEffect.FEED)
+                    soundManager.playPurr()
+                    emitReaction(CatReaction.YUM, lastFedItemId = itemId)
+                }
+                BuyAndFeedResult.ALREADY_FULL -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                    emitReaction(CatReaction.ALREADY_FULL)
+                }
+                BuyAndFeedResult.NOT_ENOUGH_GOLD -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                    emitReaction(CatReaction.NOT_ENOUGH_GOLD)
+                }
+                BuyAndFeedResult.PANTRY_FULL -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                    emitReaction(CatReaction.PANTRY_FULL)
+                }
             }
         }
     }
@@ -193,21 +207,19 @@ class CatViewModel @Inject constructor(
     /** Buys a Streak Freeze (Pati Kalkanı) from the shop if below cap. */
     fun buyStreakFreeze() {
         viewModelScope.launch {
-            val current = userPreferencesRepository.streakFreezeCount.first()
-            if (current >= UserPreferencesRepository.MAX_STREAK_FREEZES) {
-                soundManager.play(SoundEffect.SOFT_REJECT)
-                return@launch
+            when (shopRepository.buyStreakFreeze()) {
+                StreakFreezePurchaseResult.BOUGHT -> {
+                    soundManager.play(SoundEffect.CELEBRATE)
+                    emitReaction(CatReaction.FREEZE_BOUGHT)
+                }
+                StreakFreezePurchaseResult.NOT_ENOUGH_GOLD -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                    emitReaction(CatReaction.NOT_ENOUGH_GOLD)
+                }
+                StreakFreezePurchaseResult.MAX_REACHED -> {
+                    soundManager.play(SoundEffect.SOFT_REJECT)
+                }
             }
-            val cat = catRepository.getCatOnce()
-            if (cat.coins < EconomyConfig.STREAK_FREEZE_PRICE) {
-                soundManager.play(SoundEffect.SOFT_REJECT)
-                emitReaction(CatReaction.NOT_ENOUGH_GOLD)
-                return@launch
-            }
-            catRepository.addCoins(-EconomyConfig.STREAK_FREEZE_PRICE, EconomySource.STREAK_FREEZE_PURCHASE)
-            userPreferencesRepository.addStreakFreeze(1)
-            soundManager.play(SoundEffect.CELEBRATE)
-            emitReaction(CatReaction.FREEZE_BOUGHT)
         }
     }
 

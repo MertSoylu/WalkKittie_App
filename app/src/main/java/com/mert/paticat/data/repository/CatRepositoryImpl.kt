@@ -36,6 +36,9 @@ class CatRepositoryImpl @Inject constructor(
     /** Serializes gold changes so balance read-modify-write cannot interleave. */
     private val coinsMutex = Mutex()
 
+    /** Serializes hunger/mood/decay updates so decay is applied before feeding or petting. */
+    private val statsMutex = Mutex()
+
     /** Serializes pet bookkeeping so the rolling limit cannot be exceeded by parallel taps. */
     private val petMutex = Mutex()
 
@@ -61,6 +64,11 @@ class CatRepositoryImpl @Inject constructor(
         syncWidget()
     }
 
+    override suspend fun updateCatName(name: String) {
+        catDao.updateName(name)
+        syncWidget()
+    }
+
     override suspend fun addCoins(amount: Int, source: EconomySource, note: String?) {
         coinsMutex.withLock {
             val cat = catDao.getCatOnce() ?: return
@@ -81,13 +89,42 @@ class CatRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun spendCoins(amount: Int, source: EconomySource, note: String?): Boolean {
+        if (amount < 0) return false
+        if (amount == 0) return true
+        return coinsMutex.withLock {
+            val cat = catDao.getCatOnce() ?: return@withLock false
+            if (cat.coins < amount) return@withLock false
+            val newCoins = cat.coins - amount
+            catDao.updateCoins(newCoins)
+            economyEventDao.insertEvent(
+                EconomyEventEntity(
+                    date = LocalDate.now().toDbString(),
+                    timestamp = System.currentTimeMillis(),
+                    source = source.name,
+                    delta = -amount,
+                    balanceBefore = cat.coins,
+                    balanceAfter = newCoins,
+                    note = note
+                )
+            )
+            true
+        }
+    }
+
     override suspend fun updateMood(delta: Int) {
-        catDao.addMood(delta)
+        statsMutex.withLock {
+            applyPendingDecayLocked()
+            catDao.addMood(delta)
+        }
         syncWidget()
     }
 
     override suspend fun addHungerAndMood(hungerDelta: Int, moodDelta: Int) {
-        catDao.addHungerAndMood(hungerDelta, moodDelta)
+        statsMutex.withLock {
+            applyPendingDecayLocked()
+            catDao.addHungerAndMood(hungerDelta, moodDelta)
+        }
         syncWidget()
     }
 
@@ -96,9 +133,26 @@ class CatRepositoryImpl @Inject constructor(
      * applies if lastUpdated is unchanged, so the same hours are never counted twice.
      */
     override suspend fun decreaseHungerOverTime() {
-        val entity = catDao.getCatOnce() ?: return
-        val decayed = entity.toDomain().decayedAt(System.currentTimeMillis())
-        if (decayed.lastUpdated == entity.lastUpdated) return
+        val changed = statsMutex.withLock { applyPendingDecayLocked() }
+        if (changed) syncWidget()
+    }
+
+    /** Caller must hold [statsMutex]. Returns true if decay changed hunger or mood. */
+    private suspend fun applyPendingDecayLocked(): Boolean {
+        val entity = catDao.getCatOnce() ?: return false
+        val now = System.currentTimeMillis()
+        if (now < entity.lastUpdated) {
+            // Device clock moved backwards; anchor lastUpdated to now so decay isn't frozen.
+            catDao.applyDecay(
+                hungerLoss = 0,
+                moodLoss = 0,
+                expectedLastUpdated = entity.lastUpdated,
+                newLastUpdated = now
+            )
+            return false
+        }
+        val decayed = entity.toDomain().decayedAt(now)
+        if (decayed.lastUpdated == entity.lastUpdated) return false
 
         val applied = catDao.applyDecay(
             hungerLoss = entity.hunger - decayed.hunger,
@@ -106,7 +160,7 @@ class CatRepositoryImpl @Inject constructor(
             expectedLastUpdated = entity.lastUpdated,
             newLastUpdated = decayed.lastUpdated
         )
-        if (applied > 0) syncWidget()
+        return applied > 0
     }
 
     override suspend fun markUserInteraction() {
@@ -116,7 +170,7 @@ class CatRepositoryImpl @Inject constructor(
 
     override suspend fun petCat(): Boolean = petMutex.withLock {
         val now = System.currentTimeMillis()
-        val recent = loadPetTimestamps().filter { now - it < PET_WINDOW_MS }
+        val recent = loadPetTimestamps().filter { now - it in 0L until PET_WINDOW_MS }
         if (recent.size >= PET_LIMIT_PER_WINDOW) {
             savePetTimestamps(recent)
             return@withLock false
@@ -150,7 +204,9 @@ class CatRepositoryImpl @Inject constructor(
     }
 
     private suspend fun syncWidget() {
-        catDao.getCatOnce()?.toDomain()?.let { WidgetUpdater.updateWidget(context, it) }
+        catDao.getCatOnce()?.toDomain()?.decayedAt(System.currentTimeMillis())?.let {
+            WidgetUpdater.updateWidget(context, it)
+        }
     }
 
     companion object {
